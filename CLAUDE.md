@@ -70,6 +70,7 @@ src/
                        destructible props, traffic signals
   vehicles/            car (GLB model from the Blender pipeline) + traffic AI
   peds/                pedestrians: sidewalk network, crossings, reactions, instanced rendering
+  police/              Heat-driven police cruisers (dispatch, pursuit, gunfire, busted)
   player/              player controller (movement, dash, aiming, firing)
   combat/              projectiles and damage helpers
   fx/                  particles, ground rings/shockwaves, light flashes
@@ -137,6 +138,18 @@ path. States: `walk · wait · flee · film · cower · stun` (stun = knocked do
   patterns in `public/textures/ped_pattern_*.jpg`, composed into an atlas at load) + per-part tint.
 - Animation is procedural (walk/run cycle, phone pose, cower, fall); the Blender parts have their
   origin at each pivot, so keep that convention in `tools/blender/build_peds.py`.
+
+### Police
+
+`police/Police.ts` dispatches pooled `Cruiser`s by `Heat.level` (1 → 1 cruiser … 4 → 4). They enter from
+the four road ends, hunt the player along the street grid (switching roads through the intersection),
+park ~10 m away and shoot (dodgeable red bolts; **dashing is an i-frame**). Rules of the loop:
+
+- A cruiser with line of sight calls `heat.hold()`, so Heat won't cool until you break contact or wreck it.
+- Wrecking a cruiser: +400 score, +8 Heat. Cruisers ram traffic (no Heat/score credit to the player).
+- Player HP (`Player.hp`, regen after 5 s): at 0 → `Police.bust` = −500 score, Heat cleared, respawn.
+- Heat back under level 1 → cruisers retreat down the road and despawn. `gridlock.pulse` freezes them.
+- Levels 4–5 (drone net, lockdown) and on-foot tactical units are still to come.
 
 ### Gemini-generated art
 

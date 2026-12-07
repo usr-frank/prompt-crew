@@ -125,6 +125,22 @@ export class Projectiles {
         continue;
       }
 
+      for (const cop of ctx.police.cruisers) {
+        if (!cop.active || cop.wrecked || b.hit.has(cop)) continue;
+        const dx = cop.pos.x - b.pos.x;
+        const dz = cop.pos.z - b.pos.z;
+        if (dx * dx + dz * dz < 1.9 * 1.9) {
+          b.hit.add(cop);
+          ctx.police.damage(cop, b.damage, ctx);
+          ctx.fx.sparks(b.pos, dir.clone().negate(), sparkColor, 10, 8);
+          if (--b.pierce < 0) break;
+        }
+      }
+      if (b.pierce < 0) {
+        this.kill(b);
+        continue;
+      }
+
       for (const car of ctx.traffic.cars) {
         if (b.hit.has(car)) continue;
         if (circleIntersectsAABB(b.pos.x, b.pos.z, RADIUS, car.aabb)) {

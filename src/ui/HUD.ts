@@ -31,6 +31,10 @@ export class HUD {
   private readonly heatPanel: HTMLElement;
   private readonly dashPips: HTMLElement[] = [];
   private readonly overTag: HTMLElement;
+  private readonly hpFill: HTMLElement;
+  private readonly hpPanel: HTMLElement;
+  private readonly hurt: HTMLElement;
+  private readonly busted: HTMLElement;
   private readonly scoreValue: HTMLElement;
   private readonly scoreDetail: HTMLElement;
   private readonly console: HTMLElement;
@@ -76,6 +80,15 @@ export class HUD {
     const dp = el('div', 'dash-pips', status);
     for (let i = 0; i < 2; i++) this.dashPips.push(el('div', 'dash-pip', dp));
     this.overTag = el('div', 'over-tag', status, 'OVERCHARGED');
+    this.hpPanel = status;
+    el('div', 'status-title hp-title', status, 'HEALTH');
+    this.hpFill = el('div', 'hp-fill', el('div', 'hp-track', status));
+
+    // Damage vignette and the busted banner.
+    this.hurt = el('div', 'hurt-vignette', root);
+    this.busted = el('div', 'busted', root);
+    el('div', 'busted-title', this.busted, 'BUSTED');
+    el('div', 'busted-sub', this.busted, 'fined 500 · heat cleared · back to the safehouse');
 
     // Score.
     const score = el('div', 'panel score', root);
@@ -178,11 +191,15 @@ export class HUD {
     const { player } = ctx;
     this.dashPips.forEach((p, i) => p.classList.toggle('full', i < player.dashCharges));
     this.overTag.classList.toggle('visible', player.overcharged);
+    this.hpFill.style.transform = `scaleX(${Math.max(0, player.hp) / 100})`;
+    this.hpPanel.classList.toggle('hp-low', player.hp < 35);
+    this.hurt.style.opacity = String(Math.min(1, Math.max(0, player.hurtFlash) * 2.2 + (player.hp < 35 ? 0.35 : 0)));
+    this.busted.classList.toggle('visible', ctx.police.bustedTimer > 0);
 
     // Score (count-up).
     this.shownScore += (ctx.stats.score - this.shownScore) * Math.min(1, dt * 8);
     this.scoreValue.textContent = Math.round(this.shownScore).toLocaleString('en-US');
-    this.scoreDetail.textContent = `${ctx.stats.propsWrecked} props · ${ctx.stats.carsWrecked} cars · ${ctx.stats.exploitsFired} exploits`;
+    this.scoreDetail.textContent = `${ctx.stats.propsWrecked} props · ${ctx.stats.carsWrecked} cars · ${ctx.stats.exploitsFired} exploits · ${ctx.stats.cruisersWrecked} cruisers`;
 
     if (this.hintTimer > 0) {
       this.hintTimer -= dt;

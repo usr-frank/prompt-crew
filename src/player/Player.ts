@@ -14,6 +14,12 @@ const DASH_CHARGES = 2;
 const DASH_RECHARGE = 1.1;
 const TURN_SHARPNESS = 22;
 
+// Health tunables (police fire hurts; busted at 0).
+export const PLAYER_MAX_HP = 100;
+const REGEN_DELAY = 5; // seconds without damage before health returns
+const REGEN_PER_SEC = 7;
+const SPAWN = { x: -9.5, z: 9.5 };
+
 // Weapon tunables.
 const FIRE_INTERVAL = 0.13;
 const OVERCHARGE_INTERVAL = 0.05;
@@ -46,6 +52,12 @@ export class Player {
   dashCharges = DASH_CHARGES;
   dashRecharge = 0;
   overcharged = false;
+  hp = PLAYER_MAX_HP;
+  /** Seconds of red-edge feedback left after taking a hit. */
+  hurtFlash = 0;
+  /** Seconds of damage immunity (after respawn). */
+  invuln = 0;
+  private regenWait = 0;
 
   private dashTimer = 0;
   private readonly dashDir = new THREE.Vector3();
@@ -107,7 +119,7 @@ export class Player {
     );
     scene.add(this.laser);
 
-    this.pos.set(-9.5, SIDEWALK_Y, 9.5); // spawn on the south-west corner, clear of traffic
+    this.pos.set(SPAWN.x, SIDEWALK_Y, SPAWN.z); // spawn on the south-west corner, clear of traffic
   }
 
   get isDashing(): boolean {
@@ -118,8 +130,32 @@ export class Player {
     this.vel.add(impulse);
   }
 
+  /** Take damage. Dashing is an i-frame dodge. Reaching 0 HP means getting busted. */
+  hurt(amount: number, ctx: GameContext): void {
+    if (this.isDashing || this.invuln > 0 || this.hp <= 0) return;
+    this.hp -= amount;
+    this.hurtFlash = 0.4;
+    this.regenWait = REGEN_DELAY;
+    ctx.cameraRig.shake(0.14);
+    if (this.hp <= 0) ctx.police.bust(ctx);
+  }
+
+  /** Back on the street after getting busted. */
+  respawn(): void {
+    this.pos.set(SPAWN.x, SIDEWALK_Y, SPAWN.z);
+    this.vel.set(0, 0, 0);
+    this.hp = PLAYER_MAX_HP;
+    this.invuln = 2.5;
+    this.dashCharges = DASH_CHARGES;
+  }
+
   step(dt: number, ctx: GameContext, camera: THREE.Camera): void {
     const input = ctx.input;
+
+    if (this.hurtFlash > 0) this.hurtFlash -= dt;
+    if (this.invuln > 0) this.invuln -= dt;
+    if (this.regenWait > 0) this.regenWait -= dt;
+    else if (this.hp < PLAYER_MAX_HP) this.hp = Math.min(PLAYER_MAX_HP, this.hp + REGEN_PER_SEC * dt);
 
     // --- Aim -----------------------------------------------------------------------------------
     if (input.hasPointer) {
@@ -216,6 +252,14 @@ export class Player {
       if (resolveCircleAABB(this.pos, RADIUS, car.aabb) && car.speed > 4) {
         // Clipped by a moving car: get shoved along its travel direction.
         this.vel.addScaledVector(car.forward, car.speed * 0.25);
+      }
+    }
+    for (const cop of ctx.police.cruisers) {
+      if (!cop.active) continue;
+      if (resolveCircleCircle(this.pos, RADIUS, cop.pos.x, cop.pos.z, 1.5) && !cop.wrecked && cop.speed > 5) {
+        // Clipped by a cruiser: shoved aside and hurt.
+        this.vel.addScaledVector(cop.forward, cop.speed * 0.4);
+        this.hurt(10, ctx);
       }
     }
     for (const p of ctx.props.props) {

@@ -7,6 +7,7 @@ import type { PropSystem } from '../world/Props';
 import type { Traffic } from '../vehicles/Traffic';
 import type { Player } from '../player/Player';
 import type { Pedestrians } from '../peds/Pedestrians';
+import type { Police } from '../police/Police';
 import type { Projectiles } from '../combat/Projectiles';
 import type { Effects } from '../fx/Effects';
 import type { Heat } from './Heat';
@@ -16,6 +17,7 @@ export interface ChaosStats {
   carsWrecked: number;
   exploitsFired: number;
   pedsStunned: number;
+  cruisersWrecked: number;
   score: number;
 }
 
@@ -32,6 +34,7 @@ export interface GameContext {
   props: PropSystem;
   traffic: Traffic;
   peds: Pedestrians;
+  police: Police;
   player: Player;
   projectiles: Projectiles;
   fx: Effects;

@@ -6,6 +6,7 @@ import { ExploitManager, createLoadout } from '../exploits';
 import { Effects } from '../fx/Effects';
 import { Player } from '../player/Player';
 import { Pedestrians } from '../peds/Pedestrians';
+import { Police } from '../police/Police';
 import { HUD } from '../ui/HUD';
 import { Traffic } from '../vehicles/Traffic';
 import { City } from '../world/City';
@@ -18,7 +19,7 @@ import { Heat } from './Heat';
 
 /**
  * Wires every system together and drives them from the engine loop.
- * Simulation order per fixed step: input → player → exploits → traffic → props → projectiles → heat.
+ * Simulation order per fixed step: input → player → exploits → traffic → props → peds → police → projectiles → heat.
  */
 export class Game {
   private readonly engine: Engine;
@@ -39,6 +40,7 @@ export class Game {
     const props = new PropSystem(scene, [...city.colliders, ...signals.colliders]);
     const traffic = new Traffic(scene);
     const peds = new Pedestrians(scene);
+    const police = new Police(scene);
     const player = new Player(scene);
     const fx = new Effects(scene);
     const cameraRig = new CameraRig(camera);
@@ -52,11 +54,12 @@ export class Game {
       props,
       traffic,
       peds,
+      police,
       player,
       projectiles: new Projectiles(scene),
       fx,
       heat: new Heat(),
-      stats: { propsWrecked: 0, carsWrecked: 0, exploitsFired: 0, pedsStunned: 0, score: 0 },
+      stats: { propsWrecked: 0, carsWrecked: 0, exploitsFired: 0, pedsStunned: 0, cruisersWrecked: 0, score: 0 },
       time: 0,
     };
 
@@ -97,6 +100,7 @@ export class Game {
     ctx.traffic.update(dt, ctx);
     ctx.props.update(dt, ctx);
     ctx.peds.update(dt, ctx);
+    ctx.police.update(dt, ctx);
     ctx.projectiles.update(dt, ctx);
     ctx.heat.update(dt);
     ctx.input.endStep();

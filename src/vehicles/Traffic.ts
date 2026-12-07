@@ -59,7 +59,7 @@ export class Traffic {
   }
 
   /** Damage a car; destroys it (with explosion) at 0 HP. Returns true if destroyed by this hit. */
-  damage(car: Car, amount: number, ctx: GameContext): boolean {
+  damage(car: Car, amount: number, ctx: GameContext, credit = true): boolean {
     if (car.wrecked) return false;
     car.hp -= amount;
     car.flash = 0.06;
@@ -72,10 +72,12 @@ export class Traffic {
     ctx.fx.debris(tmp, WRECK_DEBRIS, 12, 9, 0.4);
     ctx.fx.emitter(tmp, 'fire', WRECK_TIME - 2);
     ctx.cameraRig.shake(0.55);
-    ctx.heat.add(14);
-    ctx.stats.carsWrecked++;
-    ctx.stats.score += 250;
-    radialDamage(ctx, car.pos, 6.5, 70, 14, { ignore: car });
+    if (credit) {
+      ctx.heat.add(14);
+      ctx.stats.carsWrecked++;
+      ctx.stats.score += 250;
+    }
+    radialDamage(ctx, car.pos, 6.5, 70, 14, { ignore: car, sparePolice: !credit });
     return true;
   }
 
@@ -128,6 +130,12 @@ export class Traffic {
       if (!ped.active) continue;
       if (circleIntersectsAABB(ped.pos.x, ped.pos.z, 0.45, probe)) {
         target = Math.min(target, stoppingSpeed(this.distanceAhead(car, ped.pos) - CAR_HALF_LEN - 1.2));
+      }
+    }
+    // Police cruisers barrel through traffic: stay out of their way.
+    for (const cop of ctx.police.cruisers) {
+      if (cop.active && !cop.wrecked && circleIntersectsAABB(cop.pos.x, cop.pos.z, 1.5, probe)) {
+        target = Math.min(target, stoppingSpeed(this.distanceAhead(car, cop.pos) - CAR_HALF_LEN - 2));
       }
     }
     for (const other of this.cars) {

@@ -14,7 +14,7 @@ export const HEAT_LABELS = [
 
 /**
  * Heat escalation: crimes and exploits add heat, laying low lets it decay.
- * Future systems (patrols, tactical units, drone nets) will key off `level`.
+ * Police dispatch keys off `level`; tactical units and drone nets are still to come.
  */
 export class Heat {
   value = 0;
@@ -35,6 +35,17 @@ export class Heat {
 
   add(amount: number): void {
     this.value = Math.min(100, this.value + amount);
+    this.calm = 0;
+  }
+
+  /** Keep heat from cooling this step (someone still has eyes on the crew). */
+  hold(): void {
+    this.calm = 0;
+  }
+
+  /** Wipe the wanted level (busted / reset). */
+  clear(): void {
+    this.value = 0;
     this.calm = 0;
   }
 

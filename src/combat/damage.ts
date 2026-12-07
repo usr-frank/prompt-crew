@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { GameContext } from '../game/context';
-import type { Car } from '../vehicles/Car';
 import { CAR_HALF_LEN } from '../vehicles/Car';
 
 const dir = new THREE.Vector3();
@@ -8,9 +7,11 @@ const impulse = new THREE.Vector3();
 
 export interface RadialOptions {
   /** Source car to skip (no self-damage). */
-  ignore?: Car;
+  ignore?: object;
   /** Don't shove the player (friendly effects like the crew's drone). */
   sparePlayer?: boolean;
+  /** Skip police cruisers (a cruiser's own collateral shouldn't wreck its squad). */
+  sparePolice?: boolean;
 }
 
 /**
@@ -20,7 +21,7 @@ export interface RadialOptions {
 export function radialDamage(
   ctx: GameContext, center: THREE.Vector3, radius: number, damage: number, force: number, opts: RadialOptions = {},
 ): void {
-  const { ignore, sparePlayer = false } = opts;
+  const { ignore, sparePlayer = false, sparePolice = false } = opts;
   ctx.peds.alert(center, 'blast');
   for (const ped of ctx.peds.list) {
     if (!ped.active) continue;
@@ -50,6 +51,8 @@ export function radialDamage(
     const k = 1 - Math.min(1, d / (radius + CAR_HALF_LEN));
     ctx.traffic.damage(car, damage * Math.max(0.25, k), ctx);
   }
+
+  if (!sparePolice) ctx.police.radialHit(center, radius, damage, ignore, ctx);
 
   dir.subVectors(ctx.player.pos, center).setY(0);
   const pd = dir.length();
