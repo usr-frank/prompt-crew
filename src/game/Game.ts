@@ -8,7 +8,7 @@ import { Player } from '../player/Player';
 import { HUD } from '../ui/HUD';
 import { Traffic } from '../vehicles/Traffic';
 import { City } from '../world/City';
-import { CrewTag } from '../world/Decals';
+import { createCrewTag, createRivalTag, type Tag } from '../world/Decals';
 import { Lighting } from '../world/Lighting';
 import { PropSystem } from '../world/Props';
 import { Signals } from '../world/Signals';
@@ -25,7 +25,7 @@ export class Game {
   private readonly lighting: Lighting;
   private readonly exploits: ExploitManager;
   private readonly hud: HUD;
-  private readonly crewTag: CrewTag;
+  private readonly tags: Tag[];
 
   constructor(viewport: HTMLElement, hudRoot: HTMLElement) {
     this.engine = new Engine(viewport);
@@ -33,7 +33,7 @@ export class Game {
 
     this.lighting = new Lighting(scene);
     const city = new City(scene);
-    this.crewTag = new CrewTag(scene);
+    this.tags = [createCrewTag(scene), createRivalTag(scene)];
     const signals = new Signals(scene);
     const props = new PropSystem(scene, [...city.colliders, ...signals.colliders]);
     const traffic = new Traffic(scene);
@@ -101,7 +101,7 @@ export class Game {
     const ctx = this.ctx;
     ctx.player.animate(dt, ctx.time);
     ctx.fx.update(dt);
-    this.crewTag.update(ctx.time);
+    for (const tag of this.tags) tag.update(ctx.time);
     ctx.cameraRig.update(dt, ctx.player.pos, ctx.player.aimDir);
     this.lighting.follow(ctx.player.pos);
     this.hud.update(dt);
