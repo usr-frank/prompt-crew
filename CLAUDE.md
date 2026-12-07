@@ -122,6 +122,17 @@ npm run assets:preview    # same, low-sample half-size renders (fast)
 - Blender/Unity MCP live connections are optional extras; the headless commands above are the
   supported path. Unity isn't part of this web game's pipeline.
 
+### Gemini-generated art
+
+Image assets (textures, decals, posters) can be generated in Gemini through the Claude Chrome
+extension, then saved straight to `~/Downloads`.
+
+- Keep the original in `assets/gemini/<name>_source.jpeg`; ship a resized copy (`sips -Z 1024`) in
+  `public/textures/`. Look at the image before wiring it in.
+- Gemini can't output transparency. Ask for a **pure black background** and draw the result with
+  additive blending (black disappears, neon glows), as `world/Decals.ts` does for the crew tag.
+- Preload textures in `main.ts` before building the world. Never put personal details in prompts.
+
 ## Git workflow
 
 - Keep `main` clean and always buildable.
