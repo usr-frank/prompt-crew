@@ -68,7 +68,7 @@ src/
   engine/              renderer, post-processing, game loop, input, camera rig, collision math
   world/               city layout constants, city block builder, procedural textures,
                        destructible props, traffic signals
-  vehicles/            car model + traffic AI
+  vehicles/            car (GLB model from the Blender pipeline) + traffic AI
   player/              player controller (movement, dash, aiming, firing)
   combat/              projectiles and damage helpers
   fx/                  particles, ground rings/shockwaves, light flashes

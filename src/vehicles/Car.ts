@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { AABB } from '../engine/collision';
 import type { Axis } from '../world/Signals';
+import { createCarVisual, type CarVisual } from './carModel';
 
 export interface Lane {
   axis: Axis;
@@ -16,13 +17,8 @@ export const CAR_MAX_HP = 100;
 const BODY_COLORS = ['#e8ecf2', '#1f2430', '#c7313c', '#2f6bff', '#f2c23a', '#3dbb8a', '#8a5cff', '#ff7a2f', '#8c96a8'];
 
 // Shared resources across all cars.
-const glassMat = new THREE.MeshStandardMaterial({ color: '#0e1218', roughness: 0.15, metalness: 0.8 });
-const tireMat = new THREE.MeshStandardMaterial({ color: '#121316', roughness: 0.9 });
-const headMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff4dc').multiplyScalar(4) });
-const bodyGeo = new THREE.BoxGeometry(CAR_HALF_WID * 2, 0.7, CAR_HALF_LEN * 2);
-const cabinGeo = new THREE.BoxGeometry(1.72, 0.62, 2.2);
-const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.3, 14).rotateZ(Math.PI / 2);
-const lampGeo = new THREE.BoxGeometry(0.42, 0.16, 0.06);
+const TAIL_RED = new THREE.Color('#ff2b45');
+const TAIL_AMBER = new THREE.Color('#ffb02e');
 const beamGeo = new THREE.PlaneGeometry(3.2, 7).rotateX(-Math.PI / 2);
 let beamTex: THREE.Texture | null = null;
 
@@ -51,7 +47,8 @@ function headlightTexture(): THREE.Texture {
 export class Car {
   readonly group = new THREE.Group();
   readonly bodyMat: THREE.MeshStandardMaterial;
-  private readonly tailMat = new THREE.MeshBasicMaterial({ color: '#ff2b45' });
+  private readonly visual: CarVisual;
+  private readonly tailMat: THREE.MeshStandardMaterial;
   private readonly beamMat: THREE.MeshBasicMaterial;
   private readonly baseColor: THREE.Color;
   readonly aabb: AABB = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
@@ -69,40 +66,20 @@ export class Car {
   constructor(readonly lane: Lane, s: number, colorIndex: number) {
     this.s = s;
     this.baseColor = new THREE.Color(BODY_COLORS[colorIndex % BODY_COLORS.length]!);
-    this.bodyMat = new THREE.MeshStandardMaterial({
-      color: this.baseColor.clone(), roughness: 0.32, metalness: 0.55, emissive: 0xffffff, emissiveIntensity: 0,
-    });
-
-    const body = new THREE.Mesh(bodyGeo, this.bodyMat);
-    body.position.y = 0.62;
-    const cabin = new THREE.Mesh(cabinGeo, glassMat);
-    cabin.position.set(0, 1.27, -0.25);
-    this.group.add(body, cabin);
-    for (const [x, z] of [[-1, 1.35], [1, 1.35], [-1, -1.35], [1, -1.35]] as const) {
-      const w = new THREE.Mesh(wheelGeo, tireMat);
-      w.position.set(x * 0.92, 0.36, z);
-      this.group.add(w);
-    }
-    for (const x of [-0.62, 0.62]) {
-      const h = new THREE.Mesh(lampGeo, headMat);
-      h.position.set(x, 0.72, CAR_HALF_LEN + 0.01);
-      const t = new THREE.Mesh(lampGeo, this.tailMat);
-      t.position.set(x, 0.75, -CAR_HALF_LEN - 0.01);
-      this.group.add(h, t);
-    }
+    this.visual = createCarVisual();
+    this.bodyMat = this.visual.body;
+    this.tailMat = this.visual.tail;
+    this.bodyMat.color.copy(this.baseColor);
+    this.bodyMat.emissive.set(0xffffff); // hit flash drives emissiveIntensity
+    this.bodyMat.emissiveIntensity = 0;
+    this.tailMat.emissive.copy(TAIL_RED);
+    this.group.add(this.visual.root);
     this.beamMat = new THREE.MeshBasicMaterial({
       map: headlightTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55,
     });
     const beam = new THREE.Mesh(beamGeo, this.beamMat);
     beam.position.set(0, 0.04, CAR_HALF_LEN + 3.4);
     this.group.add(beam);
-
-    this.group.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh && o !== beam) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    });
 
     const { axis, dir } = lane;
     this.forward.set(axis === 'x' ? dir : 0, 0, axis === 'z' ? dir : 0);
@@ -129,8 +106,8 @@ export class Car {
     this.bodyMat.emissiveIntensity = this.flash > 0 ? 1.2 : 0;
     if (this.wrecked) return;
     const blink = hazards && Math.sin(time * 10) > 0;
-    if (blink) this.tailMat.color.set('#ffb02e').multiplyScalar(5);
-    else this.tailMat.color.set('#ff2b45').multiplyScalar(this.braking ? 5 : 1.4);
+    this.tailMat.emissive.copy(blink ? TAIL_AMBER : TAIL_RED);
+    this.tailMat.emissiveIntensity = blink || this.braking ? 6 : 2;
   }
 
   wreck(): void {
@@ -139,7 +116,7 @@ export class Car {
     this.bodyMat.color.set('#16171a');
     this.bodyMat.roughness = 0.9;
     this.bodyMat.metalness = 0.2;
-    this.tailMat.color.set('#000000');
+    for (const g of this.visual.glows) g.mat.emissiveIntensity = 0; // lights out
     this.beamMat.opacity = 0;
     this.group.rotation.z = (Math.random() - 0.5) * 0.15;
   }
@@ -150,8 +127,9 @@ export class Car {
     this.s = s;
     this.speed = 8;
     this.bodyMat.color.copy(this.baseColor);
-    this.bodyMat.roughness = 0.32;
-    this.bodyMat.metalness = 0.55;
+    this.bodyMat.roughness = 0.35;
+    this.bodyMat.metalness = 0.6;
+    for (const g of this.visual.glows) g.mat.emissiveIntensity = g.intensity;
     this.beamMat.opacity = 0.55;
     this.group.rotation.z = 0;
     this.syncTransform();
