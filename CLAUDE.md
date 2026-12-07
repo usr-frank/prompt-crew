@@ -9,6 +9,16 @@ audience. You play a member of a street gang of *vibe coders*: running heists, h
 fighting rival crews and tactical units — and firing live natural-language **Prompt Exploits**
 mid-action to bend the city itself (signal grids, drones, traffic, weapons).
 
+**Target Platform: Desktop-first (16:9 / widescreen viewport, WASD movement, mouse-cursor aiming,
+number-key Prompt Exploit hotkeys).**
+
+- Camera framing is designed for 16:9 (`DESIGN_ASPECT` in `engine/Engine.ts`). Narrower windows
+  widen the vertical FOV to keep the 16:9 horizontal playfield; ultrawide reveals more street.
+- Controls: `WASD`/arrows move · `Shift`/`Space` dash · mouse cursor aims · hold left click fires ·
+  `1`–`3` (number row or numpad) fire Prompt Exploits. Exploit cards are also clickable.
+- Touch-only devices and windows under 960 px wide get a dismissible "desktop-first" notice
+  (`ui/DesktopNotice.ts`). Don't add touch/gamepad-only mechanics without a desktop equivalent.
+
 Tone: sleek, kinetic, a little absurd. **Zero retro nostalgia** — no pixel art, no CRT filters, no
 chiptune. Think modern premium indie: clean geometry, readable silhouettes, tactile light.
 
