@@ -131,6 +131,8 @@ extension, then saved straight to `~/Downloads`.
   `public/textures/`. Look at the image before wiring it in.
 - Gemini can't output transparency. Ask for a **pure black background** and draw the result with
   additive blending (black disappears, neon glows), as `world/Decals.ts` does for the crew tag.
+- Several assets can come from one image: ask for an aligned grid with wide black gutters, then
+  crop with `sips -c <h> <w> --cropOffset <y> <x>` (see `world/Posters.ts`, 4 posters from one sheet).
 - Preload textures in `main.ts` before building the world. Never put personal details in prompts.
 
 ## Git workflow

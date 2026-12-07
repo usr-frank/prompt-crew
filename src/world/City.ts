@@ -3,6 +3,7 @@ import type { AABB } from '../engine/collision';
 import { aabbFromCenter } from '../engine/collision';
 import { Rng } from '../engine/random';
 import { BUILD_EDGE, CITY_HALF, LANE_WIDTH, ROAD_HALF, SIDEWALK_Y, STOP_LINE } from './layout';
+import { POSTER_HEIGHT, POSTER_VARIANTS, POSTER_WIDTH, posterMaterial } from './Posters';
 import { FACADE_TILE_M, makeAsphalt, makeFacade, makePavement } from './textures';
 
 const NEON = ['#38f2ff', '#ff3dbb', '#7c5cff', '#ffb02e', '#3dffa2'] as const;
@@ -39,6 +40,8 @@ export class City {
   private readonly facadeMats: THREE.MeshStandardMaterial[] = [];
   private readonly neonMats: { mat: THREE.MeshBasicMaterial; base: THREE.Color }[] = [];
   private readonly rng = new Rng(7);
+  /** Separate stream so adding posters never changes the building layout. */
+  private readonly posterRng = new Rng(321);
   private readonly pulseColor = new THREE.Color('#ff3b3b');
   private readonly white = new THREE.Color(1, 1, 1);
 
@@ -235,9 +238,35 @@ export class City {
       }
     }
 
+    if (frontage) this.addPosters(cx, cz, w, d, h);
+
     const box = aabbFromCenter(cx, cz, w / 2, d / 2);
     this.buildings.push({ box, height: h });
     this.colliders.push(box);
+  }
+
+  /** Street posters on the faces that front a road, above the storefront band. */
+  private addPosters(cx: number, cz: number, w: number, d: number, h: number): void {
+    const r = this.posterRng;
+    const y = SIDEWALK_Y + 4.1 + POSTER_HEIGHT / 2; // bottom edge sits above the neon band
+    if (h < y + POSTER_HEIGHT / 2 - SIDEWALK_Y + 0.8) return; // building too low for a poster
+
+    const place = (x: number, z: number, rotY: number) => {
+      const poster = new THREE.Mesh(new THREE.PlaneGeometry(POSTER_WIDTH, POSTER_HEIGHT), posterMaterial(r.int(0, POSTER_VARIANTS - 1)));
+      poster.position.set(x, y, z);
+      poster.rotation.y = rotY;
+      poster.receiveShadow = true;
+      this.group.add(poster);
+    };
+
+    if (Math.abs(cx) - w / 2 <= BUILD_EDGE + 1 && d > POSTER_WIDTH + 2 && r.chance(0.7)) {
+      const s = Math.sign(cx);
+      place(cx - s * (w / 2 + 0.04), cz + r.range(-d * 0.25, d * 0.25), -s * Math.PI / 2);
+    }
+    if (Math.abs(cz) - d / 2 <= BUILD_EDGE + 1 && w > POSTER_WIDTH + 2 && r.chance(0.7)) {
+      const s = Math.sign(cz);
+      place(cx + r.range(-w * 0.25, w * 0.25), cz - s * (d / 2 + 0.04), s > 0 ? Math.PI : 0);
+    }
   }
 
   /** Scale box UVs to world meters so windows keep a constant size on every building. */

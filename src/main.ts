@@ -3,13 +3,14 @@ import { Game } from './game/Game';
 import { showDesktopNoticeIfNeeded } from './ui/DesktopNotice';
 import { loadCarModel } from './vehicles/carModel';
 import { loadDecalTextures } from './world/Decals';
+import { loadPosterTextures } from './world/Posters';
 
 const viewport = document.getElementById('viewport');
 const hud = document.getElementById('hud');
 if (!viewport || !hud) throw new Error('Missing #viewport or #hud in index.html');
 
 // Preload binary assets before the world is built (Car clones the loaded model).
-await Promise.all([loadCarModel(), loadDecalTextures()]);
+await Promise.all([loadCarModel(), loadDecalTextures(), loadPosterTextures()]);
 
 const game = new Game(viewport, hud);
 game.start();
