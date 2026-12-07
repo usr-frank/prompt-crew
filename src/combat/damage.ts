@@ -1,0 +1,49 @@
+import * as THREE from 'three';
+import type { GameContext } from '../game/context';
+import type { Car } from '../vehicles/Car';
+import { CAR_HALF_LEN } from '../vehicles/Car';
+
+const dir = new THREE.Vector3();
+const impulse = new THREE.Vector3();
+
+export interface RadialOptions {
+  /** Source car to skip (no self-damage). */
+  ignore?: Car;
+  /** Don't shove the player (friendly effects like the crew's drone). */
+  sparePlayer?: boolean;
+}
+
+/**
+ * Area damage with linear falloff: hurts props and cars, shoves props and the player.
+ * Used by explosions and shockwaves.
+ */
+export function radialDamage(
+  ctx: GameContext, center: THREE.Vector3, radius: number, damage: number, force: number, opts: RadialOptions = {},
+): void {
+  const { ignore, sparePlayer = false } = opts;
+  for (const p of ctx.props.props) {
+    if (!p.alive) continue;
+    dir.subVectors(p.pos, center).setY(0);
+    const d = dir.length();
+    if (d > radius + p.radius) continue;
+    const k = 1 - Math.min(1, d / (radius + p.radius));
+    if (d > 1e-4) dir.divideScalar(d);
+    else dir.set(1, 0, 0);
+    impulse.copy(dir).multiplyScalar(force * k);
+    ctx.props.damage(p, damage * k, ctx, impulse);
+  }
+
+  for (const car of ctx.traffic.cars) {
+    if (car === ignore || car.wrecked) continue;
+    const d = Math.hypot(car.pos.x - center.x, car.pos.z - center.z);
+    if (d > radius + CAR_HALF_LEN * 0.6) continue;
+    const k = 1 - Math.min(1, d / (radius + CAR_HALF_LEN));
+    ctx.traffic.damage(car, damage * Math.max(0.25, k), ctx);
+  }
+
+  dir.subVectors(ctx.player.pos, center).setY(0);
+  const pd = dir.length();
+  if (!sparePlayer && pd < radius && pd > 1e-4) {
+    ctx.player.knock(dir.divideScalar(pd).multiplyScalar(force * 0.8 * (1 - pd / radius)));
+  }
+}
