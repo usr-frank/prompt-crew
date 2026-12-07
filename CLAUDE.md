@@ -103,6 +103,25 @@ Debugging: in dev builds the game is exposed as `window.__promptCrew`. `debugAdv
 fast-forwards the fixed-step simulation (handy when the tab is throttled or for scripted checks),
 and `debugContext` gives read access to the live `GameContext`.
 
+## Asset pipeline (Blender, headless)
+
+Assets are built procedurally by Python scripts and exported as GLB for Three.js — no GUI or
+live connection needed.
+
+```bash
+npm run assets            # rebuild every asset → public/models/<name>.glb (+ preview PNG)
+npm run assets:preview    # same, low-sample half-size renders (fast)
+```
+
+- Script: `tools/blender/build_assets.py`. Add an asset by writing a builder returning its parts
+  and registering it in `ASSETS`. Materials live in the `MATERIALS` table (Principled BSDF only;
+  procedural node materials do not survive glTF).
+- Output conventions: meters, +Y up, vehicle length along +Z (matches `vehicles/Car.ts`).
+- Preview renders go to `tools/blender/renders/` (gitignored). **Look at the PNG after every change.**
+- Blender 5.x: don't set `material.use_nodes`; Cycles runs on the Apple GPU via Metal.
+- Blender/Unity MCP live connections are optional extras; the headless commands above are the
+  supported path. Unity isn't part of this web game's pipeline.
+
 ## Git workflow
 
 - Keep `main` clean and always buildable.

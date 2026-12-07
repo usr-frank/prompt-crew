@@ -36,3 +36,7 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Generated Blender preview renders
+tools/blender/renders/
+*.blend1
