@@ -135,6 +135,12 @@ extension, then saved straight to `~/Downloads`.
   crop with `sips -c <h> <w> --cropOffset <y> <x>` (see `world/Posters.ts`, 4 posters from one sheet).
 - Preload textures in `main.ts` before building the world. Never put personal details in prompts.
 
+## Research stays private
+
+Design research and the prompts behind it live **outside the repo** (`../prompt-crew-research/`).
+Never commit or push research, notes about other games' techniques, or those prompts. Only
+finished game code and our own assets go in the repo. `docs/research/` is gitignored as a safety net.
+
 ## Git workflow
 
 - Keep `main` clean and always buildable.

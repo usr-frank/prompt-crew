@@ -40,3 +40,7 @@ Thumbs.db
 # Generated Blender preview renders
 tools/blender/renders/
 *.blend1
+
+# Private design research: never commit or push (kept outside the repo)
+docs/research/
+research/
