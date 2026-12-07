@@ -68,7 +68,8 @@ src/
   engine/              renderer, post-processing, game loop, input, camera rig, collision math
   world/               city layout constants, city block builder, procedural textures,
                        destructible props, traffic signals
-  vehicles/            car (GLB model from the Blender pipeline) + traffic AI
+  vehicles/            vehicle classes (GLB cars + procedural trucks/buses/bikes), traffic AI, emergency dispatch
+  sim/                 trafficConfig.ts: archetypes, spawn weights, driver personalities, AI timing
   peds/                pedestrians: sidewalk network, crossings, reactions, instanced rendering
   police/              Heat-driven police cruisers (dispatch, pursuit, gunfire, busted)
   player/              player controller (movement, dash, aiming, firing)
@@ -138,6 +139,29 @@ path. States: `walk · wait · flee · film · cower · stun` (stun = knocked do
   patterns in `public/textures/ped_pattern_*.jpg`, composed into an atlas at load) + per-part tint.
 - Animation is procedural (walk/run cycle, phone pose, cower, fall); the Blender parts have their
   origin at each pivot, so keep that convention in `tools/blender/build_peds.py`.
+
+### Traffic
+
+All traffic tuning lives in `sim/trafficConfig.ts` (archetype footprints/mass/speeds/HP, spawn weights,
+personality multipliers, AI rate). `vehicles/Traffic.ts` runs ~34 pooled vehicles on a lane graph (8 car
+lanes + 4 bike-shoulder lanes) that wrap far outside the camera, so nothing allocates at runtime.
+
+- **Classes:** sedan, coupe (fast lane-weaver), patrol cruiser, ambulance, fire truck, city bus, school bus,
+  motorbike, bicycle, e-scooter. Cars use the Blender GLB; the rest are procedural (`vehicleModels.ts`) with
+  roof markings that read from the top-down camera.
+- **Personalities** (assigned at spawn): cautious 45% (strict, big gaps, yields early), aggressive 30%
+  (+20% speed, tailgates, runs late ambers, overtakes, honks), panicky 25% (floors it, swerves, runs reds
+  when scared). Horns are a visual ping ring only: there is no audio yet.
+- **Behaviours:** emergency yielding (cone ahead of any siren, incl. pursuit cruisers at Heat >= 1), bus stops
+  with dwell + hazards, school bus stop arm that holds both lanes, motorbikes filter between queued lanes,
+  cyclists/scooters bail on foot at gunshots/blasts (`Riders.ts`) and are knocked off by hits or dashes.
+- **Emergency dispatch** (`Emergency.ts`): a wreck sends a fire truck, a downed pedestrian an ambulance, from
+  an off-screen road end. Units are normal entries in `traffic.cars` while out; they never attack.
+- **Alerts:** `Pedestrians.onAlert` forwards every gunshot/blast (incl. drone pulses) to `Traffic.alert`.
+  A car hitting a pedestrian is *not* forwarded (it caused a panic feedback loop).
+- **Perf:** heavy per-vehicle queries (obstacle scan, siren cones, lane choice, filtering) run at 25 Hz with
+  staggered offsets; speed/following/signals run every fixed step.
+- `gridlock.pulse` locks propulsion and steering (sirens keep pulsing) and releases smoothly.
 
 ### Police
 

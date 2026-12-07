@@ -66,6 +66,7 @@ export class Game {
     this.exploits = new ExploitManager(createLoadout(scene));
     this.hud = new HUD(hudRoot, this.exploits, this.ctx);
     peds.populate(this.ctx);
+    peds.onAlert = (pos, kind) => traffic.alert(pos, kind, this.ctx);
     cameraRig.snapTo(player.pos);
   }
 

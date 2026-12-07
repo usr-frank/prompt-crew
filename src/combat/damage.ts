@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { GameContext } from '../game/context';
-import { CAR_HALF_LEN } from '../vehicles/Car';
 
 const dir = new THREE.Vector3();
 const impulse = new THREE.Vector3();
@@ -47,8 +46,9 @@ export function radialDamage(
   for (const car of ctx.traffic.cars) {
     if (car === ignore || car.wrecked) continue;
     const d = Math.hypot(car.pos.x - center.x, car.pos.z - center.z);
-    if (d > radius + CAR_HALF_LEN * 0.6) continue;
-    const k = 1 - Math.min(1, d / (radius + CAR_HALF_LEN));
+    const half = car.arch.halfLen;
+    if (d > radius + half * 0.6) continue;
+    const k = 1 - Math.min(1, d / (radius + half));
     ctx.traffic.damage(car, damage * Math.max(0.25, k), ctx);
   }
 

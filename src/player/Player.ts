@@ -249,7 +249,10 @@ export class Player {
     for (const b of ctx.city.colliders) resolveCircleAABB(this.pos, RADIUS, b);
     for (const b of ctx.signals.colliders) resolveCircleAABB(this.pos, RADIUS, b);
     for (const car of ctx.traffic.cars) {
-      if (resolveCircleAABB(this.pos, RADIUS, car.aabb) && car.speed > 4) {
+      const hit = resolveCircleAABB(this.pos, RADIUS, car.aabb);
+      // Dashing (or walking) into a rider knocks them off.
+      if (hit && car.arch.twoWheel && !car.wrecked && (this.isDashing || car.speed > 2)) ctx.traffic.damage(car, 15, ctx, false);
+      if (hit && car.speed > 4) {
         // Clipped by a moving car: get shoved along its travel direction.
         this.vel.addScaledVector(car.forward, car.speed * 0.25);
       }

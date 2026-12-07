@@ -124,6 +124,9 @@ function localRX(out: THREE.Matrix4, x: number, y: number, z: number, angle: num
  * Rendered as 11 instanced parts so a crowd costs a handful of draw calls.
  */
 export class Pedestrians {
+  /** Loud-event listener: lets other systems (traffic) react to the same gunshots and blasts. */
+  onAlert: ((pos: THREE.Vector3, kind: AlertKind) => void) | null = null;
+
   readonly list: Ped[] = [];
   private readonly meshes: PedMeshes;
   private readonly torsoTile: THREE.InstancedBufferAttribute;
@@ -410,7 +413,7 @@ export class Pedestrians {
         if (circleIntersectsAABB(p.pos.x, p.pos.z, 0.35, car.aabb)) {
           _v.copy(car.forward);
           this.stun(p, _v, 7, ctx);
-          this.alert(p.pos, 'gunshot');
+          this.alert(p.pos, 'gunshot', false); // the crowd screams; drivers don't mistake it for gunfire
           break;
         }
       }
@@ -431,7 +434,8 @@ export class Pedestrians {
   // Reactions
 
   /** Something loud happened at `pos`. Each person reacts after their own delay and in their own way. */
-  alert(pos: THREE.Vector3, kind: AlertKind): void {
+  alert(pos: THREE.Vector3, kind: AlertKind, notifyTraffic = true): void {
+    if (notifyTraffic) this.onAlert?.(pos, kind);
     const radius = ALERT_RADIUS[kind];
     for (const p of this.list) {
       if (!p.active || p.state === 'stun' || p.alertCd > 0) continue;
@@ -498,6 +502,7 @@ export class Pedestrians {
     p.kv.set(dir.x, dir.z).setLength(power);
     p.look.set(p.pos.x - dir.x * 5, 0, p.pos.z - dir.z * 5);
     ctx.stats.pedsStunned++;
+    ctx.traffic.report('medical', p.pos); // someone is down: an ambulance rolls
     ctx.stats.score += 15;
     _v.set(p.pos.x, p.pos.y + 1, p.pos.z);
     ctx.fx.sparks(_v, null, _c.set('#ffd28a').multiplyScalar(3), 6, 5);

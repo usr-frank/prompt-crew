@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { circleIntersectsAABB, clamp, pointInAABB, resolveCircleAABB, type AABB } from '../engine/collision';
+import { circleIntersectsAABB, clamp, pointInAABB, resolveCircleAABB } from '../engine/collision';
 import { Rng } from '../engine/random';
+import { nearestRoadPoint, roadExitWaypoint, roadWaypoint } from '../world/roadNav';
 import type { GameContext } from '../game/context';
-import { LANE_WIDTH, ROAD_HALF } from '../world/layout';
+import { LANE_WIDTH } from '../world/layout';
+import { slideOffBox } from '../vehicles/steer';
 import { Cruiser, CRUISER_RADIUS } from './Cruiser';
 
 // Dispatch tunables, indexed by Heat level (0..5).
@@ -57,7 +59,8 @@ interface SpawnPoint {
 const tmp = new THREE.Vector3();
 const dir = new THREE.Vector3();
 const push = new THREE.Vector3();
-const normal = new THREE.Vector3();
+const wp = { x: 0, z: 0 };
+const goal = { x: 0, z: 0 };
 
 /**
  * Police response keyed to Heat. Cruisers enter from the road ends, hunt the crew along the
@@ -209,36 +212,13 @@ export class Police {
     const dist = Math.hypot(toPx, toPz);
 
     // --- Navigation: stay on the street grid, switching roads through the intersection. ---------
-    let wx: number;
-    let wz: number;
     if (cop.mode === 'retreat') {
-      const alongZ = Math.abs(cop.pos.x) < ROAD_HALF - 1.2;
-      const sign = alongZ ? (cop.pos.z >= 0 ? 1 : -1) : cop.pos.x >= 0 ? 1 : -1;
-      // Head for the road end, drifting back to the lane centre.
-      wx = alongZ ? cop.pos.x * 0.5 : sign * 90;
-      wz = alongZ ? sign * 90 : cop.pos.z * 0.5;
+      roadExitWaypoint(cop.pos.x, cop.pos.z, wp);
     } else {
-      // Goal: the point on the road nearest the player.
-      let gx = p.x;
-      let gz = p.z;
-      const pOnZ = Math.abs(p.x) < ROAD_HALF - 1;
-      const pOnX = Math.abs(p.z) < ROAD_HALF - 1;
-      if (!pOnZ && !pOnX) {
-        if (Math.abs(p.x) < Math.abs(p.z)) gx = clamp(p.x, -4.5, 4.5);
-        else gz = clamp(p.z, -4.5, 4.5);
-      }
-      const inZ = Math.abs(cop.pos.x) < ROAD_HALF - 1.2;
-      const inX = Math.abs(cop.pos.z) < ROAD_HALF - 1.2;
-      const goalZ = Math.abs(gx) < ROAD_HALF - 1;
-      const goalX = Math.abs(gz) < ROAD_HALF - 1;
-      if ((inZ && goalZ) || (inX && goalX)) {
-        wx = gx;
-        wz = gz;
-      } else {
-        wx = 0;
-        wz = 0;
-      }
+      roadWaypoint(cop.pos.x, cop.pos.z, nearestRoadPoint(p.x, p.z, goal), wp);
     }
+    const wx = wp.x;
+    const wz = wp.z;
 
     // --- Steering and speed. -------------------------------------------------------------------
     const desired = Math.atan2(wx - cop.pos.x, wz - cop.pos.z);
@@ -258,8 +238,8 @@ export class Police {
     cop.group.rotation.y = cop.heading;
 
     // --- Collisions. ---------------------------------------------------------------------------
-    for (const b of ctx.city.colliders) this.slide(cop, b, wx, wz);
-    for (const b of ctx.signals.colliders) this.slide(cop, b, wx, wz);
+    for (const b of ctx.city.colliders) slideOffBox(cop, CRUISER_RADIUS, b, wx, wz);
+    for (const b of ctx.signals.colliders) slideOffBox(cop, CRUISER_RADIUS, b, wx, wz);
     cop.ramCd -= dt;
     for (const car of ctx.traffic.cars) {
       if (!circleIntersectsAABB(cop.pos.x, cop.pos.z, CRUISER_RADIUS - 0.1, car.aabb)) continue;
@@ -306,25 +286,6 @@ export class Police {
       cop.fireCd = FIRE_INTERVAL_BY_LEVEL[level]! * (0.85 + Math.random() * 0.3);
       this.shoot(cop, ctx);
     }
-  }
-
-  /** Collide with a static box and slide along it instead of stopping dead. */
-  private slide(cop: Cruiser, box: AABB, wx: number, wz: number): void {
-    if (!resolveCircleAABB(cop.pos, CRUISER_RADIUS, box, normal)) return;
-    const into = cop.forward.dot(normal);
-    if (into >= 0) return;
-    // Slide along the obstacle, toward whichever side the waypoint lies on (so a head-on hit
-    // with a pole swings around it instead of pinning the car).
-    let tx = -normal.z;
-    let tz = normal.x;
-    if (tx * (wx - cop.pos.x) + tz * (wz - cop.pos.z) < 0) {
-      tx = -tx;
-      tz = -tz;
-    }
-    const k = -into;
-    dir.set(cop.forward.x + normal.x * k + tx * k, 0, cop.forward.z + normal.z * k + tz * k);
-    cop.speed *= 0.93;
-    if (dir.lengthSq() > 1e-4) cop.heading = Math.atan2(dir.x, dir.z);
   }
 
   private shoot(cop: Cruiser, ctx: GameContext): void {
