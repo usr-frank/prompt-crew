@@ -44,3 +44,4 @@ tools/blender/renders/
 # Private design research: never commit or push (kept outside the repo)
 docs/research/
 research/
+__pycache__/
