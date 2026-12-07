@@ -486,3 +486,53 @@ body {
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------- Desktop-first notice */
+
+.desktop-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(5, 7, 14, 0.72);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+
+.desktop-notice-card {
+  max-width: 420px;
+  padding: 22px 24px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.desktop-notice-title {
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 12px;
+  color: var(--cyan);
+  margin-bottom: 8px;
+}
+
+.desktop-notice-sub {
+  color: var(--muted);
+}
+
+.desktop-notice button {
+  margin-top: 6px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 55%, transparent);
+  background: rgba(56, 242, 255, 0.12);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -11,6 +11,15 @@ const MAX_STEPS_PER_FRAME = 12;
 export const SKY_COLOR = 0x0b0f1a;
 
 /**
+ * Desktop-first framing: the camera is tuned for a 16:9 widescreen viewport. Narrower windows
+ * (16:10, 4:3) widen the vertical FOV so the horizontal playfield matches 16:9; wider windows
+ * (21:9 ultrawide) keep the 16:9 vertical FOV and simply reveal more of the street.
+ */
+export const DESIGN_ASPECT = 16 / 9;
+const DESIGN_VFOV = 36;
+const DESIGN_HFOV_TAN = Math.tan(THREE.MathUtils.degToRad(DESIGN_VFOV) / 2) * DESIGN_ASPECT;
+
+/**
  * Owns the WebGL renderer, scene, camera, post-processing chain and the main loop.
  * Gameplay code never touches requestAnimationFrame directly.
  */
@@ -35,7 +44,7 @@ export class Engine {
     this.scene.background = new THREE.Color(SKY_COLOR);
     this.scene.fog = new THREE.Fog(SKY_COLOR, 60, 140);
 
-    this.camera = new THREE.PerspectiveCamera(36, this.aspect, 0.5, 400);
+    this.camera = new THREE.PerspectiveCamera(DESIGN_VFOV, this.aspect, 0.5, 400);
 
     // HDR multisampled target so emissive values > 1 drive the bloom and edges stay crisp.
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
@@ -64,7 +73,11 @@ export class Engine {
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.setSize(w, h);
     this.bloom.resolution.set(w, h);
-    this.camera.aspect = this.aspect;
+    const aspect = this.aspect;
+    this.camera.aspect = aspect;
+    this.camera.fov = aspect >= DESIGN_ASPECT
+      ? DESIGN_VFOV
+      : THREE.MathUtils.radToDeg(2 * Math.atan(DESIGN_HFOV_TAN / aspect));
     this.camera.updateProjectionMatrix();
   }
 

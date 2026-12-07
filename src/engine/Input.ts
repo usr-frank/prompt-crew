@@ -3,7 +3,9 @@ import * as THREE from 'three';
 /** Keys whose default browser behaviour (scrolling etc.) we suppress. */
 const GAME_KEYS = new Set([
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight',
-  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Digit1', 'Digit2', 'Digit3',
+  'KeyW', 'KeyA', 'KeyS', 'KeyD',
+  // Prompt Exploit hotkeys: number row and numpad.
+  ...Array.from({ length: 9 }, (_, i) => [`Digit${i + 1}`, `Numpad${i + 1}`]).flat(),
 ]);
 
 /**
