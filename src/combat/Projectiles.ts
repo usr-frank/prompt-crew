@@ -107,6 +107,24 @@ export class Projectiles {
         continue;
       }
 
+      // Bystanders are knocked down (not killed) and everyone nearby reacts.
+      for (const ped of ctx.peds.list) {
+        if (!ped.active || ped.state === 'stun' || b.hit.has(ped)) continue;
+        const dx = ped.pos.x - b.pos.x;
+        const dz = ped.pos.z - b.pos.z;
+        if (dx * dx + dz * dz < 0.5 * 0.5 && ctx.peds.stun(ped, dir, 5, ctx)) {
+          b.hit.add(ped);
+          ctx.heat.add(2);
+          ctx.peds.alert(b.pos, 'gunshot');
+          ctx.fx.sparks(b.pos, dir.clone().negate(), sparkColor, 6, 6);
+          if (--b.pierce < 0) break;
+        }
+      }
+      if (b.pierce < 0) {
+        this.kill(b);
+        continue;
+      }
+
       for (const car of ctx.traffic.cars) {
         if (b.hit.has(car)) continue;
         if (circleIntersectsAABB(b.pos.x, b.pos.z, RADIUS, car.aabb)) {

@@ -36,6 +36,8 @@ export class City {
   readonly group = new THREE.Group();
   readonly buildings: Building[] = [];
   readonly colliders: AABB[] = [];
+  /** Lamp-post footprints (also in `colliders`), for things that only need to dodge poles. */
+  readonly poles: AABB[] = [];
   readonly lamps: StreetLamp[] = [];
   private readonly facadeMats: THREE.MeshStandardMaterial[] = [];
   private readonly neonMats: { mat: THREE.MeshBasicMaterial; base: THREE.Color }[] = [];
@@ -318,7 +320,9 @@ export class City {
       light.position.set(x + toRoad.x * 1.6, SIDEWALK_Y + 5.8, z + toRoad.z * 1.6);
       this.group.add(light);
       this.lamps.push({ light, baseIntensity: light.intensity, bulb });
-      this.colliders.push(aabbFromCenter(x, z, 0.2, 0.2));
+      const footprint = aabbFromCenter(x, z, 0.2, 0.2);
+      this.colliders.push(footprint);
+      this.poles.push(footprint);
     }
   }
 

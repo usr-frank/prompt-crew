@@ -21,6 +21,16 @@ export function radialDamage(
   ctx: GameContext, center: THREE.Vector3, radius: number, damage: number, force: number, opts: RadialOptions = {},
 ): void {
   const { ignore, sparePlayer = false } = opts;
+  ctx.peds.alert(center, 'blast');
+  for (const ped of ctx.peds.list) {
+    if (!ped.active) continue;
+    dir.set(ped.pos.x - center.x, 0, ped.pos.z - center.z);
+    const d = dir.length();
+    if (d > radius) continue;
+    if (d > 1e-4) dir.divideScalar(d);
+    else dir.set(1, 0, 0);
+    ctx.peds.stun(ped, dir, force * 0.6 * (1 - d / radius) + 2, ctx);
+  }
   for (const p of ctx.props.props) {
     if (!p.alive) continue;
     dir.subVectors(p.pos, center).setY(0);

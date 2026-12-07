@@ -105,6 +105,14 @@ export class Signals {
     return 'red';
   }
 
+  /** Seconds until traffic along `axis` next gets a non-red light: 0 if it isn't red, Infinity under gridlock. */
+  redRemaining(axis: Axis): number {
+    if (this.gridlock) return Infinity;
+    const phase = this.t % CYCLE;
+    const local = axis === 'z' ? phase : (phase + CYCLE / 2) % CYCLE;
+    return local < GREEN_TIME + AMBER_TIME ? 0 : CYCLE - local;
+  }
+
   update(dt: number): void {
     if (!this.gridlock) this.t += dt;
     this.strobe += dt;

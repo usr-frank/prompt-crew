@@ -69,6 +69,7 @@ src/
   world/               city layout constants, city block builder, procedural textures,
                        destructible props, traffic signals
   vehicles/            car (GLB model from the Blender pipeline) + traffic AI
+  peds/                pedestrians: sidewalk network, crossings, reactions, instanced rendering
   player/              player controller (movement, dash, aiming, firing)
   combat/              projectiles and damage helpers
   fx/                  particles, ground rings/shockwaves, light flashes
@@ -111,6 +112,7 @@ live connection needed.
 ```bash
 npm run assets            # rebuild every asset → public/models/<name>.glb (+ preview PNG)
 npm run assets:preview    # same, low-sample half-size renders (fast)
+npm run assets:peds       # modular pedestrian parts → public/models/pedestrian_parts.glb (+ lineup render)
 ```
 
 - Script: `tools/blender/build_assets.py`. Add an asset by writing a builder returning its parts
@@ -121,6 +123,20 @@ npm run assets:preview    # same, low-sample half-size renders (fast)
 - Blender 5.x: don't set `material.use_nodes`; Cycles runs on the Apple GPU via Metal.
 - Blender/Unity MCP live connections are optional extras; the headless commands above are the
   supported path. Unity isn't part of this web game's pipeline.
+
+### Pedestrians
+
+`peds/Pedestrians.ts` runs ~46 people on a '#'-shaped sidewalk network (four lines 9.2 m off the road
+centre lines). Where a line crosses a road it is a crosswalk: people wait at the curb until
+`signals.redRemaining(axis)` leaves enough time, and cars (`Traffic.drive`) brake for anyone in their
+path. States: `walk · wait · flee · film · cower · stun` (stun = knocked down, never killed).
+
+- Anything loud calls `ctx.peds.alert(pos, 'gunshot' | 'blast' | 'surge')`; each person reacts after a
+  random delay and picks their own response, so the crowd never moves in lockstep.
+- Rendering is one InstancedMesh per body part (`peds/pedModel.ts`); outfit = fabric tile (Gemini
+  patterns in `public/textures/ped_pattern_*.jpg`, composed into an atlas at load) + per-part tint.
+- Animation is procedural (walk/run cycle, phone pose, cower, fall); the Blender parts have their
+  origin at each pivot, so keep that convention in `tools/blender/build_peds.py`.
 
 ### Gemini-generated art
 

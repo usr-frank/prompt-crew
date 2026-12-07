@@ -123,6 +123,13 @@ export class Traffic {
     const probe = this.probeAhead(car, 7);
     const p = ctx.player.pos;
     if (circleIntersectsAABB(p.x, p.z, 0.6, probe)) target = Math.min(target, stoppingSpeed(this.distanceAhead(car, p) - CAR_HALF_LEN - 1.2));
+    // Yield to pedestrians (standing, crossing or knocked down) in the path.
+    for (const ped of ctx.peds.list) {
+      if (!ped.active) continue;
+      if (circleIntersectsAABB(ped.pos.x, ped.pos.z, 0.45, probe)) {
+        target = Math.min(target, stoppingSpeed(this.distanceAhead(car, ped.pos) - CAR_HALF_LEN - 1.2));
+      }
+    }
     for (const other of this.cars) {
       if (other === car || other.lane === car.lane) continue;
       // Yield to wrecks and to moving cross traffic only: two stopped cars never block each other.

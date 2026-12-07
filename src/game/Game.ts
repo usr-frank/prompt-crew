@@ -5,6 +5,7 @@ import { Projectiles } from '../combat/Projectiles';
 import { ExploitManager, createLoadout } from '../exploits';
 import { Effects } from '../fx/Effects';
 import { Player } from '../player/Player';
+import { Pedestrians } from '../peds/Pedestrians';
 import { HUD } from '../ui/HUD';
 import { Traffic } from '../vehicles/Traffic';
 import { City } from '../world/City';
@@ -37,6 +38,7 @@ export class Game {
     const signals = new Signals(scene);
     const props = new PropSystem(scene, [...city.colliders, ...signals.colliders]);
     const traffic = new Traffic(scene);
+    const peds = new Pedestrians(scene);
     const player = new Player(scene);
     const fx = new Effects(scene);
     const cameraRig = new CameraRig(camera);
@@ -49,16 +51,18 @@ export class Game {
       signals,
       props,
       traffic,
+      peds,
       player,
       projectiles: new Projectiles(scene),
       fx,
       heat: new Heat(),
-      stats: { propsWrecked: 0, carsWrecked: 0, exploitsFired: 0, score: 0 },
+      stats: { propsWrecked: 0, carsWrecked: 0, exploitsFired: 0, pedsStunned: 0, score: 0 },
       time: 0,
     };
 
     this.exploits = new ExploitManager(createLoadout(scene));
     this.hud = new HUD(hudRoot, this.exploits, this.ctx);
+    peds.populate(this.ctx);
     cameraRig.snapTo(player.pos);
   }
 
@@ -92,6 +96,7 @@ export class Game {
     ctx.signals.update(dt);
     ctx.traffic.update(dt, ctx);
     ctx.props.update(dt, ctx);
+    ctx.peds.update(dt, ctx);
     ctx.projectiles.update(dt, ctx);
     ctx.heat.update(dt);
     ctx.input.endStep();
@@ -100,6 +105,7 @@ export class Game {
   private frame(dt: number): void {
     const ctx = this.ctx;
     ctx.player.animate(dt, ctx.time);
+    ctx.peds.render(ctx.time);
     ctx.fx.update(dt);
     for (const tag of this.tags) tag.update(ctx.time);
     ctx.cameraRig.update(dt, ctx.player.pos, ctx.player.aimDir);
