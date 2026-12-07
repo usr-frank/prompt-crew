@@ -1,0 +1,104 @@
+# CLAUDE.md — prompt-crew
+
+Guidance for Claude Code (and humans) working in this repository.
+
+## Game vision
+
+**prompt-crew** is an open-world, action-packed, top-down 2.5D crime & chaos sandbox for a modern
+audience. You play a member of a street gang of *vibe coders*: running heists, hijacking vehicles,
+fighting rival crews and tactical units — and firing live natural-language **Prompt Exploits**
+mid-action to bend the city itself (signal grids, drones, traffic, weapons).
+
+Tone: sleek, kinetic, a little absurd. **Zero retro nostalgia** — no pixel art, no CRT filters, no
+chiptune. Think modern premium indie: clean geometry, readable silhouettes, tactile light.
+
+### Visual direction (2.5D)
+
+- Real 3D scene (Three.js) viewed from an **angled top-down camera** (narrow FOV, ~55° pitch) that
+  follows the player with light look-ahead toward the aim direction.
+- Extruded, chunky city geometry: buildings are boxes with procedural window facades, neon trims,
+  rooftop clutter. Readability from above beats realism.
+- **Lighting carries the mood**: one low directional "dusk" key light with soft dynamic shadows,
+  cool hemisphere fill, warm street-lamp point lights, emissive signage, and bloom for neon/HDR FX.
+- Feedback is physical: camera shake, hit flashes, debris that bounces, rings/shockwaves on the
+  ground, light flashes on explosions.
+- UI is a glassy, minimal HUD in the DOM (not in-canvas): system font stack, crisp edges, accent
+  colors per exploit. No skeuomorphic or retro styling.
+
+### Core loop
+
+1. **Street crime** — move, dash, shoot, smash props, wreck vehicles, (later) hijack cars and run heists.
+2. **Prompt Exploits** — quick-trigger slots (`1`–`3` now, more later). Each is a natural-language
+   "prompt" that executes a city-scale effect with a cooldown, e.g.:
+   - `gridlock.pulse` — locks every signal red, freezes traffic, sends a pulse through the grid.
+   - `drone.rogue` — deploys a hijacked drone that hunts nearby targets with shockwaves.
+   - `weapon.overcharge` — overclocks the sidearm (fire rate, damage, piercing) for a few seconds.
+3. **Heat escalation** — crimes and exploits raise Heat (0–5). Heat decays when you lay low.
+   Higher Heat will spawn patrols → tactical units → drone grids → lockdowns (not yet implemented).
+
+Every new system should feed this loop: give the player something to break, a prompt to twist it,
+and a consequence that escalates.
+
+## Tech stack & conventions
+
+- **Vite** (dev server + build), **TypeScript** (strict, `noEmit`, type-checked in `npm run build`),
+  **Three.js** for rendering (post-processing via `three/addons`).
+- No framework for UI — plain DOM + CSS in `src/ui/`.
+- Simulation runs on a **fixed 120 Hz step** (`engine/Engine.ts`); rendering is per animation frame.
+  Movement is velocity/acceleration based with simple AABB/circle collisions (`engine/collision.ts`)
+  so a real physics engine (e.g. Rapier) can be dropped in later without rewriting gameplay.
+- World units are meters. `y` is up. The ground plane is `y = 0`; sidewalks sit at `y = 0.2`.
+
+### `src/` layout
+
+```
+src/
+  main.ts              entry point: boots Engine + Game
+  styles.css           global + HUD styles
+  engine/              renderer, post-processing, game loop, input, camera rig, collision math
+  world/               city layout constants, city block builder, procedural textures,
+                       destructible props, traffic signals
+  vehicles/            car model + traffic AI
+  player/              player controller (movement, dash, aiming, firing)
+  combat/              projectiles and damage helpers
+  fx/                  particles, ground rings/shockwaves, light flashes
+  exploits/            Prompt Exploit definitions + manager (one file per exploit)
+  game/                Game orchestrator, shared GameContext type, heat system
+  ui/                  DOM HUD (exploit bar, heat meter, prompt console)
+```
+
+Rules of thumb:
+
+- Systems talk through the shared `GameContext` (`game/context.ts`); import it with `import type` to
+  avoid circular runtime imports.
+- Keep modules focused; a new exploit = a new file in `src/exploits/` implementing `PromptExploit`,
+  registered in `exploits/index.ts`.
+- Reuse geometries/materials; prefer pooled/instanced meshes for anything spawned at runtime.
+- No allocations in hot loops where avoidable (reuse scratch `Vector3`s).
+- Keep gameplay tunables as named constants at the top of the file that owns them.
+
+### Commands
+
+```bash
+npm install        # install deps
+npm run dev        # dev server with HMR (http://localhost:5173)
+npm run build      # type-check (tsc) + production build into dist/
+npm run preview    # serve the production build
+npm run typecheck  # type-check only
+```
+
+Run `npm run build` before committing — it must pass with zero TypeScript errors.
+
+Debugging: in dev builds the game is exposed as `window.__promptCrew`. `debugAdvance(seconds)`
+fast-forwards the fixed-step simulation (handy when the tab is throttled or for scripted checks),
+and `debugContext` gives read access to the live `GameContext`.
+
+## Git workflow
+
+- Keep `main` clean and always buildable.
+- Make **small, focused commits** with imperative messages (`Add rogue drone exploit`, not `stuff`).
+  One concern per commit; don't mix refactors with features.
+- Use short-lived feature branches for anything non-trivial and merge/PR back into `main`.
+- **Never commit secrets** (`.env*`, API keys, tokens) or generated output (`node_modules/`, `dist/`).
+  `.gitignore` covers these — don't force-add around it.
+- Commit `package-lock.json` so installs are reproducible.

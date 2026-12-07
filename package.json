@@ -1,0 +1,22 @@
+{
+  "name": "prompt-crew",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Top-down 2.5D crime & chaos sandbox where a crew of vibe coders fire live Prompt Exploits at the city.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}
