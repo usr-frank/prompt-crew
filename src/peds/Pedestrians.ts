@@ -21,6 +21,9 @@ const LINE_C = 9.2; // lines sit 9.2 m from the road centre lines, in the middle
 const LINE_END = 60; // walkers leave the map here
 const CURB = 7.5; // |t| below this on a line means "on the road" (crosswalk)
 const LANE_JITTER = 1.2; // sideways wander range within the sidewalk / crosswalk
+const PED_RADIUS = 0.32;
+const SIDESTEP_LOOK = 3; // meters ahead people notice street furniture
+const SIDESTEP_LAT = 2.1; // how far off their line they'll step to get round it
 
 const WALK_MIN = 1.25;
 const WALK_MAX = 1.85;
@@ -134,6 +137,8 @@ export class Pedestrians {
   /** Time of day: fraction of TARGET_PEDS that should be out. */
   private density = 1;
   private retireTimer = 0;
+  /** Per line: static obstacles (lamp posts, planters, benches...) in line space, built on first use. */
+  private lineObstacles: { tMin: number; tMax: number; latMin: number; latMax: number }[][] | null = null;
   private tintDirty = false;
 
   constructor(scene: THREE.Scene) {
@@ -305,7 +310,10 @@ export class Pedestrians {
         break;
     }
 
-    if (moveSpeed > 0) this.moveAlong(p, dt, moveSpeed, ctx);
+    if (moveSpeed > 0) {
+      this.sidestep(p, ctx);
+      this.moveAlong(p, dt, moveSpeed, ctx);
+    }
     p.vAnim += (moveSpeed - p.vAnim) * damp(9, dt);
     const stride = p.state === 'flee' ? STRIDE_RUN : STRIDE_WALK;
     p.phase += ((Math.PI * 2 * p.vAnim) / stride) * dt;
@@ -368,6 +376,34 @@ export class Pedestrians {
 
     p.t = next;
     if (Math.abs(p.t) >= LINE_END && p.dir * Math.sign(p.t) > 0) p.active = false; // left the map
+  }
+
+  /**
+   * Look a few meters ahead along the line and pick a lateral offset that clears any planter,
+   * bench or post in the way, so people walk around street furniture instead of into it.
+   */
+  private sidestep(p: Ped, ctx: GameContext): void {
+    if (!this.lineObstacles) {
+      this.lineObstacles = LINES.map((l) =>
+        ctx.city.poles
+          .map((b) => (l.axis === 'z'
+            ? { tMin: b.minZ, tMax: b.maxZ, latMin: b.minX - l.c, latMax: b.maxX - l.c }
+            : { tMin: b.minX, tMax: b.maxX, latMin: b.minZ - l.c, latMax: b.maxZ - l.c }))
+          .filter((o) => o.latMax > -SIDESTEP_LAT && o.latMin < SIDESTEP_LAT),
+      );
+    }
+    const clear = PED_RADIUS + 0.2;
+    for (const o of this.lineObstacles[p.line]!) {
+      const ahead = p.dir > 0 ? o.tMin - p.t : p.t - o.tMax;
+      if (ahead < -0.4 || ahead > SIDESTEP_LOOK) continue;
+      if (p.latTarget + clear <= o.latMin || p.latTarget - clear >= o.latMax) continue;
+      const left = o.latMin - clear;
+      const right = o.latMax + clear;
+      const okLeft = left >= -SIDESTEP_LAT;
+      const okRight = right <= SIDESTEP_LAT;
+      if (okLeft && (!okRight || Math.abs(left - p.lat) < Math.abs(right - p.lat))) p.latTarget = left;
+      else if (okRight) p.latTarget = right;
+    }
   }
 
   /** Switch onto the perpendicular line at the corner `n` along the current one. */
