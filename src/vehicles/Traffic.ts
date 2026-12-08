@@ -24,7 +24,7 @@ const push = new THREE.Vector3();
 const awayDir = new THREE.Vector3();
 const probeBox: AABB = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
 
-interface SirenSource {
+export interface SirenSource {
   x: number;
   z: number;
   fx: number;
@@ -124,6 +124,11 @@ export class Traffic {
       list.push(car);
     }
     this.addStopMarkers(scene);
+  }
+
+  /** Current siren sources (vehicles with sirens lit, plus pursuit cruisers), for audio. */
+  sirenSources(): readonly SirenSource[] {
+    return this.sirens.slice(0, this.sirenCount);
   }
 
   setHazards(on: boolean): void {
@@ -364,6 +369,7 @@ export class Traffic {
     // No audio yet: a quick amber ping ring in front of the bumper.
     tmp.copy(car.pos).addScaledVector(car.forward, car.arch.halfLen);
     ctx.fx.rings.spawn(tmp, HONK_COLOR, 2.4, 0.3, 0.6);
+    ctx.audio.play('horn', tmp);
   }
 
   // -------------------------------------------------------------------------------------------

@@ -206,6 +206,7 @@ export class Player {
       this.dashTimer = DASH_TIME;
       this.dashDir.copy(wish.lengthSq() > 0 ? wish : this.aimDir);
       ctx.fx.rings.spawn(this.pos, RETICLE_COLOR, 2.2, 0.3, this.pos.y + 0.1);
+      ctx.audio.play('dash');
       ctx.cameraRig.shake(0.08);
     }
     if (this.dashCharges < DASH_CHARGES) {
@@ -252,6 +253,7 @@ export class Player {
       ? { speed: 75, damage: 22, pierce: 2, size: 1.7, color: OVER_COLOR }
       : { speed: 62, damage: 10, pierce: 0, size: 1, color: BOLT_COLOR });
     ctx.peds.alert(muzzle, 'gunshot');
+    ctx.audio.play(this.overcharged ? 'overShot' : 'shot', muzzle);
     ctx.fx.sparks(muzzle, this.aimDir, this.overcharged ? OVER_COLOR : BOLT_COLOR, 3, 5);
     ctx.fx.flash(muzzle, this.overcharged ? '#ff3dbb' : '#38f2ff', this.overcharged ? 10 : 5, 0.06, muzzle.y);
     this.vel.addScaledVector(this.aimDir, this.overcharged ? -0.6 : -0.3);

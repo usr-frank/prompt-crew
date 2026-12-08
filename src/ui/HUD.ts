@@ -126,7 +126,7 @@ export class HUD {
 
     this.hint = el('div', 'hint', root);
     this.hint.innerHTML =
-      '<b>WASD</b> move · <b>Shift</b>/<b>Space</b> dash · <b>Mouse</b> aim · <b>Hold click</b> fire · <b>1–3</b> prompt exploits · <b>E</b> hijack · <b>T</b> skip time';
+      '<b>WASD</b> move · <b>Shift</b>/<b>Space</b> dash · <b>Mouse</b> aim · <b>Hold click</b> fire · <b>1–3</b> prompt exploits · <b>E</b> hijack · <b>T</b> skip time · <b>M</b> mute';
 
     exploits.onActivate = (slot) => this.showPrompt(slot);
     exploits.onDenied = (slot) => this.deny(slot);

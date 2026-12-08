@@ -85,6 +85,7 @@ export class Projectiles {
         for (const box of ctx.signals.colliders) if (pointInAABB(b.pos.x, b.pos.z, box)) blocked = true;
       }
       if (blocked) {
+        ctx.audio.play('ricochet', b.pos);
         ctx.fx.sparks(b.pos, dir.negate(), sparkColor, 8, 7);
         this.kill(b);
         continue;
@@ -132,6 +133,7 @@ export class Projectiles {
         if (dx * dx + dz * dz < 1.9 * 1.9) {
           b.hit.add(cop);
           ctx.police.damage(cop, b.damage, ctx);
+          ctx.audio.play('hit', b.pos);
           ctx.fx.sparks(b.pos, dir.clone().negate(), sparkColor, 10, 8);
           if (--b.pierce < 0) break;
         }
@@ -146,6 +148,7 @@ export class Projectiles {
         if (circleIntersectsAABB(b.pos.x, b.pos.z, RADIUS, car.aabb)) {
           b.hit.add(car);
           ctx.traffic.damage(car, b.damage, ctx);
+          ctx.audio.play('hit', b.pos);
           ctx.fx.sparks(b.pos, dir.clone().negate(), sparkColor, 10, 8);
           if (--b.pierce < 0) break;
         }

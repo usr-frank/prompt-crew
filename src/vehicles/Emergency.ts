@@ -241,6 +241,7 @@ export class EmergencyFleet {
         car.flash = 0.05;
         car.speed *= a.mass / (a.mass + other.arch.mass * 0.6);
         ctx.fx.sparks(car.pos, car.forward, SPARK, 8, 8);
+        ctx.audio.play('crash', car.pos, car.speed);
         ctx.cameraRig.shake(0.05 + a.mass * 0.02);
       }
       resolveCircleAABB(car.pos, radius, other.aabb);

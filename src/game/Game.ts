@@ -1,3 +1,4 @@
+import { GameAudio } from '../audio/GameAudio';
 import { CameraRig } from '../engine/CameraRig';
 import { Engine, SIM_STEP } from '../engine/Engine';
 import { Input } from '../engine/Input';
@@ -45,6 +46,8 @@ export class Game {
     const police = new Police(scene);
     const player = new Player(scene);
     const fx = new Effects(scene);
+    const audio = new GameAudio();
+    fx.onExplosion = (pos, scale) => audio.play('explosion', pos, scale);
     const cameraRig = new CameraRig(camera);
 
     this.ctx = {
@@ -63,6 +66,7 @@ export class Game {
       heat: new Heat(),
       clock: new TimeOfDay(scene, this.engine, this.lighting, city),
       driving: new Driving(),
+      audio,
       stats: { propsWrecked: 0, carsWrecked: 0, exploitsFired: 0, pedsStunned: 0, cruisersWrecked: 0, score: 0 },
       time: 0,
     };
@@ -111,6 +115,7 @@ export class Game {
     ctx.projectiles.update(dt, ctx);
     ctx.heat.update(dt);
     ctx.clock.update(dt, ctx);
+    ctx.audio.update(dt, ctx);
     ctx.input.endStep();
   }
 

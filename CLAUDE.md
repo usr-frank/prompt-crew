@@ -17,7 +17,7 @@ number-key Prompt Exploit hotkeys).**
 - Controls: `WASD`/arrows move · `Shift`/`Space` dash · mouse cursor aims · hold left click fires ·
   `1`–`3` (number row or numpad) fire Prompt Exploits. Exploit cards are also clickable.
   `E`/`F` hijack the nearest vehicle (and exit) · while driving `W`/`S` throttle/brake, `A`/`D` steer, `Space`
-  handbrake, `Q` siren/horn · `T` skips 3 hours of the day.
+  handbrake, `Q` siren/horn · `T` skips 3 hours of the day · `M` mutes audio.
 - Touch-only devices and windows under 960 px wide get a dismissible "desktop-first" notice
   (`ui/DesktopNotice.ts`). Don't add touch/gamepad-only mechanics without a desktop equivalent.
 
@@ -70,9 +70,11 @@ src/
   engine/              renderer, post-processing, game loop, input, camera rig, collision math
   world/               city layout constants, city block builder, procedural textures,
                        destructible props, traffic signals
+  audio/               GameAudio (Web Audio engine, beds, sirens, engine) + synth.ts one-shot recipes
   vehicles/            vehicle classes (GLB cars + procedural trucks/buses/bikes), traffic AI, emergency dispatch,
                        hijack + driving (Driving.ts)
-  sim/                 trafficConfig.ts (archetypes, personalities, AI timing), timeOfDayConfig.ts (clock keyframes, density)
+  sim/                 trafficConfig.ts (archetypes, personalities, AI timing), timeOfDayConfig.ts (clock keyframes, density),
+                       audioConfig.ts (levels, falloff, cooldowns)
   peds/                pedestrians: sidewalk network, crossings, reactions, instanced rendering
   police/              Heat-driven police cruisers (dispatch, pursuit, gunfire, busted)
   player/              player controller (movement, dash, aiming, firing)
@@ -143,6 +145,22 @@ path. States: `walk · wait · flee · film · cower · stun` (stun = knocked do
   patterns in `public/textures/ped_pattern_*.jpg`, composed into an atlas at load) + per-part tint.
 - Animation is procedural (walk/run cycle, phone pose, cower, fall); the Blender parts have their
   origin at each pivot, so keep that convention in `tools/blender/build_peds.py`.
+
+### Audio
+
+`audio/GameAudio.ts` (`ctx.audio`) is fully synthesized with Web Audio: no sample files, clean and modern (no
+chip sounds). The context is created on the first key press or click (browser autoplay rules); `M` mutes
+and is remembered. Levels, falloff and per-sound cooldowns live in `sim/audioConfig.ts`.
+
+- **One-shots:** `ctx.audio.play(id, pos?, scale?, gain?)` with recipes in `audio/synth.ts` (shots, explosions,
+  crashes, horns, hijack, exploits, Heat stinger, bust). Positional: distance sets loudness, left/right offset
+  sets pan; a compressor on the master bus keeps firefights from clipping; simultaneous one-shots are capped.
+  Explosions come from `Effects.onExplosion`, so anything that blows up is heard.
+- **Layers (driven each frame):** city rumble, crowd murmur (nearby pedestrians), traffic bed (nearby moving
+  vehicles), night wind and electrical hum (time of day), up to three siren voices on the nearest sirens
+  (wail for police, hi-lo for ambulances, slow wail for fire trucks) and the engine of the vehicle you drive
+  (pitch follows speed through simulated gears; bicycles are silent).
+- Debug: `window.__promptCrew.debugContext.audio.stats()` reports context state and the live output level.
 
 ### Hijacking and driving
 

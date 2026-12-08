@@ -309,6 +309,7 @@ export class Police {
     ctx.fx.sparks(tmp, dir, SPARK, 3, 5);
     ctx.fx.flash(tmp, '#ff4a3d', 6, 0.06, 1.1);
     ctx.peds.alert(tmp, 'gunshot');
+    ctx.audio.play('copShot', tmp);
   }
 
   private updateBolts(dt: number, ctx: GameContext): void {

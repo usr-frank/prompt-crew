@@ -83,6 +83,7 @@ export class Driving {
     ctx.player.setVisible(false);
     ctx.player.pos.copy(car.pos);
     ctx.player.vel.set(0, 0, 0);
+    ctx.audio.play('hijack', car.pos);
     if (reclaiming) return;
 
     const emergency = car.arch.emergency === true;
@@ -289,6 +290,7 @@ export class Driving {
       this.hurtVehicle(car, (rel * other.arch.mass * 0.7) / Math.sqrt(car.arch.mass), ctx);
       car.vel.multiplyScalar(car.arch.mass / (car.arch.mass + other.arch.mass * 0.6));
       ctx.fx.sparks(car.pos, null, SPARK, 8, 8);
+      ctx.audio.play('crash', car.pos, rel);
       ctx.cameraRig.shake(Math.min(0.35, 0.05 + rel * 0.015));
     }
 
@@ -311,6 +313,7 @@ export class Driving {
     car.bumpCd = DRIVING.bumpCooldown;
     ctx.cameraRig.shake(Math.min(0.4, impact * 0.02));
     ctx.fx.sparks(car.pos, null, SPARK, 6, 7);
+    ctx.audio.play('crash', car.pos, impact);
     if (car.arch.twoWheel) {
       if (impact > DRIVING.throwSpeed) ctx.traffic.damage(car, 1, ctx, false); // thrown off
       return;

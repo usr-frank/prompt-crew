@@ -523,6 +523,7 @@ export class Pedestrians {
     p.look.set(p.pos.x - dir.x * 5, 0, p.pos.z - dir.z * 5);
     ctx.stats.pedsStunned++;
     ctx.traffic.report('medical', p.pos); // someone is down: an ambulance rolls
+    ctx.audio.play('pedHit', p.pos);
     ctx.stats.score += 15;
     _v.set(p.pos.x, p.pos.y + 1, p.pos.z);
     ctx.fx.sparks(_v, null, _c.set('#ffd28a').multiplyScalar(3), 6, 5);

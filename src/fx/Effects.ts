@@ -96,7 +96,11 @@ export class Effects {
     });
   }
 
+  /** Audio hook: set by the game so every explosion also makes noise. */
+  onExplosion: ((pos: THREE.Vector3, scale: number) => void) | null = null;
+
   explosion(pos: THREE.Vector3, scale = 1): void {
+    this.onExplosion?.(pos, scale);
     this.flash(pos, '#ff8a3d', 80 * scale, 0.5);
     this.rings.spawn(pos, tmpColor.set('#ff9b3d').multiplyScalar(3), 9 * scale, 0.55);
     for (let i = 0; i < 46 * scale; i++) {
