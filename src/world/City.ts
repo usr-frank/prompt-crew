@@ -46,6 +46,10 @@ export class City {
   private readonly posterRng = new Rng(321);
   private readonly pulseColor = new THREE.Color('#ff3b3b');
   private readonly white = new THREE.Color(1, 1, 1);
+  private bulbMat: THREE.MeshBasicMaterial | null = null;
+  private nightK = 0.8;
+  private pulseK = 0;
+  private pulseFlicker = 1;
 
   constructor(scene: THREE.Scene) {
     this.buildGround();
@@ -294,6 +298,7 @@ export class City {
   private buildLamps(): void {
     const poleMat = new THREE.MeshStandardMaterial({ color: '#2b2f38', roughness: 0.5, metalness: 0.6 });
     const bulbMat = new THREE.MeshBasicMaterial({ color: LAMP_COLOR.clone().multiplyScalar(4) });
+    this.bulbMat = bulbMat;
     const poleGeo = new THREE.CylinderGeometry(0.09, 0.13, 6.4, 8);
     const armGeo = new THREE.BoxGeometry(0.08, 0.08, 1.8);
     const bulbGeo = new THREE.BoxGeometry(0.5, 0.12, 0.3);
@@ -329,22 +334,48 @@ export class City {
   // ---------------------------------------------------------------------------------------------
   // Runtime effects
 
+  /** Night level 0..1: windows light up, neon brightens and street lamps switch on as it grows. */
+  setNight(k: number): void {
+    this.nightK = k;
+    this.applyLights();
+  }
+
   /**
    * Grid pulse used by the gridlock exploit: 0 = normal, 1 = full red surge through
    * windows, neon and lamps. `flicker` adds a strobe.
    */
   setGridPulse(k: number, flicker: number): void {
-    const intensity = 1.5 + k * 1.6 * flicker;
+    this.pulseK = k;
+    this.pulseFlicker = flicker;
+    this.applyLights();
+  }
+
+  /** Combine the time-of-day level with the grid pulse into window / neon / lamp output. */
+  private applyLights(): void {
+    const k = this.pulseK;
+    const flicker = this.pulseFlicker;
+    const night = this.nightK;
+    const windows = 0.06 + 0.94 * smoothstep(0.25, 0.85, night); // a few lit offices even by day
+    const neon = 0.3 + 0.7 * smoothstep(0.1, 0.8, night);
+    const lamps = smoothstep(0.2, 0.8, night);
+
+    const intensity = 1.5 * windows + k * 1.6 * flicker;
     for (const m of this.facadeMats) {
       m.emissive.copy(this.white).lerp(this.pulseColor, k);
       m.emissiveIntensity = intensity;
     }
     for (const n of this.neonMats) {
-      n.mat.color.copy(n.base).lerp(this.pulseColor, k).multiplyScalar(1 + k * flicker);
+      n.mat.color.copy(n.base).multiplyScalar(neon).lerp(this.pulseColor, k).multiplyScalar(1 + k * flicker);
     }
     for (const l of this.lamps) {
-      l.light.intensity = l.baseIntensity * (1 - k * 0.6 + k * 0.6 * flicker);
+      l.light.intensity = l.baseIntensity * lamps * (1 - k * 0.6 + k * 0.6 * flicker);
       l.light.color.copy(LAMP_COLOR).lerp(this.pulseColor, k * 0.6);
     }
+    this.bulbMat?.color.copy(LAMP_COLOR).multiplyScalar(0.4 + 3.6 * lamps);
   }
 }
+
+const smoothstep = (e0: number, e1: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+};

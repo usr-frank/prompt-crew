@@ -58,6 +58,10 @@ export class Car {
   lane: Lane;
   /** Driven by the emergency fleet rather than a lane. */
   free = false;
+  /** Off the road (quiet hours): out of the lane lists and hidden. */
+  dormant = false;
+  /** Night level 0..1: headlight pools fade in as it gets dark. */
+  private night = 0.8;
   heading = 0;
   s: number;
   speed = 0;
@@ -109,7 +113,7 @@ export class Car {
 
     if (this.visual.headlights) {
       this.beamMat = new THREE.MeshBasicMaterial({
-        map: headlightTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55,
+        map: headlightTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.1 + 0.45 * this.night,
       });
       const beam = new THREE.Mesh(beamGeo, this.beamMat);
       beam.position.set(0, 0.04, arch.halfLen + 3.4);
@@ -164,6 +168,12 @@ export class Car {
     if (this.visual.bars) strobeBars(this.visual.bars, time + this.phase, this.siren);
   }
 
+  /** Headlight pools on the asphalt fade in at night. */
+  setNight(k: number): void {
+    this.night = k;
+    if (this.beamMat && !this.wrecked) this.beamMat.opacity = 0.1 + 0.45 * k;
+  }
+
   setStopArm(out: boolean): void {
     if (this.visual.stopArm) this.visual.stopArm.visible = out;
   }
@@ -212,7 +222,7 @@ export class Car {
     this.visual.body.roughness = 0.35;
     this.visual.body.metalness = 0.6;
     for (const g of this.visual.glows) g.mat.emissiveIntensity = g.intensity;
-    if (this.beamMat) this.beamMat.opacity = 0.55;
+    if (this.beamMat) this.beamMat.opacity = 0.1 + 0.45 * this.night;
     if (this.visual.rider) this.visual.rider.visible = true;
     this.group.rotation.z = 0;
     this.group.position.y = 0;

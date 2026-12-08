@@ -12,6 +12,7 @@ import { Traffic } from '../vehicles/Traffic';
 import { City } from '../world/City';
 import { createCrewTag, createRivalTag, type Tag } from '../world/Decals';
 import { Lighting } from '../world/Lighting';
+import { TimeOfDay } from '../world/TimeOfDay';
 import { PropSystem } from '../world/Props';
 import { Signals } from '../world/Signals';
 import type { GameContext } from './context';
@@ -59,12 +60,14 @@ export class Game {
       projectiles: new Projectiles(scene),
       fx,
       heat: new Heat(),
+      clock: new TimeOfDay(scene, this.engine, this.lighting, city),
       stats: { propsWrecked: 0, carsWrecked: 0, exploitsFired: 0, pedsStunned: 0, cruisersWrecked: 0, score: 0 },
       time: 0,
     };
 
     this.exploits = new ExploitManager(createLoadout(scene));
     this.hud = new HUD(hudRoot, this.exploits, this.ctx);
+    this.ctx.clock.setHour(this.ctx.clock.hour, this.ctx);
     peds.populate(this.ctx);
     peds.onAlert = (pos, kind) => traffic.alert(pos, kind, this.ctx);
     cameraRig.snapTo(player.pos);
@@ -104,6 +107,7 @@ export class Game {
     ctx.police.update(dt, ctx);
     ctx.projectiles.update(dt, ctx);
     ctx.heat.update(dt);
+    ctx.clock.update(dt, ctx);
     ctx.input.endStep();
   }
 

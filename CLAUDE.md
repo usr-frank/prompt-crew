@@ -69,7 +69,7 @@ src/
   world/               city layout constants, city block builder, procedural textures,
                        destructible props, traffic signals
   vehicles/            vehicle classes (GLB cars + procedural trucks/buses/bikes), traffic AI, emergency dispatch
-  sim/                 trafficConfig.ts: archetypes, spawn weights, driver personalities, AI timing
+  sim/                 trafficConfig.ts (archetypes, personalities, AI timing), timeOfDayConfig.ts (clock keyframes, density)
   peds/                pedestrians: sidewalk network, crossings, reactions, instanced rendering
   police/              Heat-driven police cruisers (dispatch, pursuit, gunfire, busted)
   player/              player controller (movement, dash, aiming, firing)
@@ -140,6 +140,21 @@ path. States: `walk · wait · flee · film · cower · stun` (stun = knocked do
   patterns in `public/textures/ped_pattern_*.jpg`, composed into an atlas at load) + per-part tint.
 - Animation is procedural (walk/run cycle, phone pose, cower, fall); the Blender parts have their
   origin at each pivot, so keep that convention in `tools/blender/build_peds.py`.
+
+### Time of day
+
+`world/TimeOfDay.ts` runs a 24 h clock (`TIME.dayLengthSeconds` = 360 s per day; the game opens at 18:30
+dusk, the original look). `T` skips 3 hours. Everything keys off one number via the keyframes in
+`sim/timeOfDayConfig.ts`:
+
+- **Sun/moon rig + sky:** key light color/intensity/direction (sun sweeps 06:00 to 18:00, cool moon at
+  night), hemisphere fill, sky/fog color, tone-mapping exposure and bloom (`Lighting.setLook`, `Engine.setLook`).
+- **Night factor (0..1):** lit windows, neon, street lamps (`City.setNight`, combined with the gridlock pulse
+  in `City.applyLights`) and vehicle headlight pools (`Traffic.setNight`).
+- **Density:** `DENSITY_KEYS` scale pedestrians (`Pedestrians.setDensity`) and the ambient vehicle pool
+  (`Traffic.setDensity`): busy at the commutes, quiet at 03:00. Cars are retired/returned one at a time and
+  only while far from the player; peds head home only once out of sight.
+- Debug: `window.__promptCrew.debugContext.clock.setHour(h, ctx)`.
 
 ### Traffic
 

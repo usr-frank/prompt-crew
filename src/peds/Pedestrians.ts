@@ -131,6 +131,9 @@ export class Pedestrians {
   private readonly meshes: PedMeshes;
   private readonly torsoTile: THREE.InstancedBufferAttribute;
   private spawnTimer = 0;
+  /** Time of day: fraction of TARGET_PEDS that should be out. */
+  private density = 1;
+  private retireTimer = 0;
   private tintDirty = false;
 
   constructor(scene: THREE.Scene) {
@@ -153,9 +156,15 @@ export class Pedestrians {
     return n;
   }
 
+  /** Time of day: scale how many people are out (0..1 of the maximum). */
+  setDensity(f: number): void {
+    this.density = Math.min(1, Math.max(0.2, f));
+  }
+
   /** Fill the sidewalks at game start (anywhere but on top of the player). */
   populate(ctx: GameContext): void {
-    for (let i = 0; i < TARGET_PEDS; i++) this.trySpawn(ctx, true);
+    const n = Math.round(TARGET_PEDS * this.density);
+    for (let i = 0; i < n; i++) this.trySpawn(ctx, true);
   }
 
   // ----------------------------------------------------------------------------------------------
@@ -239,9 +248,20 @@ export class Pedestrians {
       active++;
       this.step(p, dt, ctx);
     }
-    if (active < TARGET_PEDS && this.spawnTimer <= 0) {
+    const target = Math.round(TARGET_PEDS * this.density);
+    if (active < target && this.spawnTimer <= 0) {
       this.spawnTimer = SPAWN_INTERVAL;
       this.trySpawn(ctx, false);
+    }
+    // Late night: people head home, one at a time, only once they're out of sight.
+    this.retireTimer -= dt;
+    if (active > target + 1 && this.retireTimer <= 0) {
+      this.retireTimer = 1.5;
+      const pl = ctx.player.pos;
+      const p = this.list.find(
+        (q) => q.active && q.state === 'walk' && Math.hypot(q.pos.x - pl.x, q.pos.z - pl.z) > 42,
+      );
+      if (p) p.active = false;
     }
   }
 

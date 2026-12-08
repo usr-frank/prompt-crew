@@ -41,6 +41,8 @@ export class HUD {
   private readonly consoleText: HTMLElement;
   private readonly consoleStatus: HTMLElement;
   private readonly hint: HTMLElement;
+  private readonly clock: HTMLElement;
+  private clockShown = '';
 
   private typing = '';
   private typed = 0;
@@ -56,6 +58,7 @@ export class HUD {
     const bt = el('div', 'brand-text', brand);
     el('div', 'brand-title', bt, 'PROMPT CREW');
     el('div', 'brand-sub', bt, 'Sector 7 · Halcyon & 5th');
+    this.clock = el('div', 'brand-clock', brand);
 
     // Prompt console.
     this.console = el('div', 'console', root);
@@ -117,7 +120,7 @@ export class HUD {
 
     this.hint = el('div', 'hint', root);
     this.hint.innerHTML =
-      '<b>WASD</b> move · <b>Shift</b>/<b>Space</b> dash · <b>Mouse</b> aim · <b>Hold click</b> fire · <b>1–3</b> prompt exploits';
+      '<b>WASD</b> move · <b>Shift</b>/<b>Space</b> dash · <b>Mouse</b> aim · <b>Hold click</b> fire · <b>1–3</b> prompt exploits · <b>T</b> skip time';
 
     exploits.onActivate = (slot) => this.showPrompt(slot);
     exploits.onDenied = (slot) => this.deny(slot);
@@ -177,6 +180,13 @@ export class HUD {
         c.lastLabel = label;
       }
     });
+
+    // Clock.
+    const text = `${ctx.clock.clockText} · ${ctx.clock.label}`;
+    if (text !== this.clockShown) {
+      this.clock.textContent = text;
+      this.clockShown = text;
+    }
 
     // Heat.
     const level = ctx.heat.level;

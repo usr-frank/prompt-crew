@@ -58,6 +58,12 @@ export class Engine {
     window.addEventListener('resize', () => this.resize());
   }
 
+  /** Tone-mapping exposure and bloom strength (driven by the time of day). */
+  setLook(exposure: number, bloom: number): void {
+    this.renderer.toneMappingExposure = exposure;
+    this.bloom.strength = bloom;
+  }
+
   get aspect(): number {
     return this.container.clientWidth / Math.max(1, this.container.clientHeight);
   }

@@ -56,6 +56,11 @@ export class Traffic {
   private readonly pendingMoves: { car: Car; to: Lane }[] = [];
   private readonly leader: Leader = { car: null, gap: Infinity };
   private hazards = false;
+  /** Every pooled lane vehicle (including those sent home for the night). */
+  private readonly ambient: Car[] = [];
+  private readonly dormant: Car[] = [];
+  private density = 1;
+  private densityClock = 0;
 
   constructor(scene: THREE.Scene) {
     for (let i = 0; i < MAX_SIRENS; i++) this.sirens.push({ x: 0, z: 0, fx: 0, fz: 0, car: null });
@@ -110,6 +115,7 @@ export class Traffic {
       if (arch.stop && slot.s > arch.stop.s) car.stoppedPass = true;
       scene.add(car.group);
       this.cars.push(car);
+      this.ambient.push(car);
       let list = this.byLane.get(slot.lane);
       if (!list) this.byLane.set(slot.lane, (list = []));
       list.push(car);
@@ -119,6 +125,52 @@ export class Traffic {
 
   setHazards(on: boolean): void {
     this.hazards = on;
+  }
+
+  /** Time of day: headlight pools brighten as it gets dark. */
+  setNight(k: number): void {
+    for (const car of this.cars) car.setNight(k);
+    for (const car of this.dormant) car.setNight(k);
+  }
+
+  /** Time of day: fraction (0..1) of the ambient pool that should be on the road. */
+  setDensity(f: number): void {
+    this.density = clamp(f, 0.2, 1);
+  }
+
+  /**
+   * Ease the number of vehicles toward the target, one at a time and always out of sight: surplus
+   * cars are sent home only once they're far from the player, extra ones enter at a lane's far end.
+   */
+  private adjustDensity(ctx: GameContext): void {
+    const want = Math.round(this.ambient.length * this.density);
+    const active = this.ambient.length - this.dormant.length;
+    if (active > want) {
+      const p = ctx.player.pos;
+      const car = this.ambient.find(
+        (c) => !c.dormant && !c.wrecked && c.stopT <= 0 && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) > 62,
+      );
+      if (!car) return;
+      const list = this.byLane.get(car.lane)!;
+      const i = list.indexOf(car);
+      if (i >= 0) list.splice(i, 1);
+      const j = this.cars.indexOf(car);
+      if (j >= 0) this.cars.splice(j, 1);
+      car.dormant = true;
+      car.group.visible = false;
+      this.dormant.push(car);
+    } else if (active < want && this.dormant.length > 0) {
+      const car = this.dormant.pop()!;
+      const list = this.byLane.get(car.lane)!;
+      let tail = Infinity;
+      for (const c of list) tail = Math.min(tail, c.s - c.arch.halfLen);
+      car.restore(Math.min(-TRAFFIC.laneSpan, tail - car.arch.halfLen * 2 - TRAFFIC.minGap * 4));
+      car.stoppedPass = car.arch.stop ? car.s > car.arch.stop.s : false;
+      car.dormant = false;
+      car.group.visible = true;
+      list.push(car);
+      this.cars.push(car);
+    }
   }
 
   /** Dispatch hook: a burning wreck wants a fire truck, a downed pedestrian wants an ambulance. */
@@ -227,6 +279,11 @@ export class Traffic {
 
   update(dt: number, ctx: GameContext): void {
     const gridlock = ctx.signals.isGridlocked;
+    this.densityClock -= dt;
+    if (this.densityClock <= 0) {
+      this.densityClock = 1;
+      this.adjustDensity(ctx);
+    }
     this.sirenClock -= dt;
     if (this.sirenClock <= 0) {
       this.sirenClock = SIREN_REFRESH;

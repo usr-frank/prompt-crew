@@ -10,6 +10,7 @@ import type { Pedestrians } from '../peds/Pedestrians';
 import type { Police } from '../police/Police';
 import type { Projectiles } from '../combat/Projectiles';
 import type { Effects } from '../fx/Effects';
+import type { TimeOfDay } from '../world/TimeOfDay';
 import type { Heat } from './Heat';
 
 export interface ChaosStats {
@@ -39,6 +40,7 @@ export interface GameContext {
   projectiles: Projectiles;
   fx: Effects;
   heat: Heat;
+  clock: TimeOfDay;
   stats: ChaosStats;
   /** Seconds since the session started (simulation time). */
   time: number;
