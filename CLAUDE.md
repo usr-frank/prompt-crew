@@ -115,6 +115,7 @@ live connection needed.
 npm run assets            # rebuild every asset → public/models/<name>.glb (+ preview PNG)
 npm run assets:preview    # same, low-sample half-size renders (fast)
 npm run assets:peds       # modular pedestrian parts → public/models/pedestrian_parts.glb (+ lineup render)
+npm run blender:mcp        # open Blender with the live MCP bridge on localhost:9876 (optional)
 ```
 
 - Script: `tools/blender/build_assets.py`. Add an asset by writing a builder returning its parts

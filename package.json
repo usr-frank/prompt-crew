@@ -12,6 +12,7 @@
     "typecheck": "tsc",
     "assets": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/build_assets.py --",
     "assets:preview": "npm run assets -- --preview",
+    "blender:mcp": "bash tools/blender/launch_mcp.sh",
     "assets:peds": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/build_peds.py --"
   },
   "dependencies": {
