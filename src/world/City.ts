@@ -47,6 +47,14 @@ export class City {
   private readonly pulseColor = new THREE.Color('#ff3b3b');
   private readonly white = new THREE.Color(1, 1, 1);
   private bulbMat: THREE.MeshBasicMaterial | null = null;
+  /** Extra lamp-glow materials (kit lamp heads, fake light pools) that follow the street lamps. */
+  private readonly lampGlows: { mat: THREE.MeshBasicMaterial; base: THREE.Color }[] = [];
+  /** Facade posters (centre, wall normal) so street dressing can keep clear of them. */
+  readonly posters: { x: number; z: number; nx: number; nz: number }[] = [];
+  /** Rooftop boxes per building (centre + radius) so kit clutter doesn't overlap them. */
+  readonly roofClutter: { x: number; z: number; r: number }[] = [];
+  /** Procedural lamp-post meshes; the street kit swaps them for the Blender model. */
+  readonly lampPosts: { group: THREE.Group; x: number; z: number; rotY: number }[] = [];
   private nightK = 0.8;
   private pulseK = 0;
   private pulseFlicker = 1;
@@ -207,6 +215,7 @@ export class City {
       const s = this.rng.range(1.2, 2.6);
       const box = new THREE.Mesh(new THREE.BoxGeometry(s, this.rng.range(0.6, 1.6), s * this.rng.range(0.6, 1.4)), detailMat);
       box.position.set(cx + this.rng.range(-w / 2 + 1.5, w / 2 - 1.5), top + 0.4, cz + this.rng.range(-d / 2 + 1.5, d / 2 - 1.5));
+      this.roofClutter.push({ x: box.position.x, z: box.position.z, r: s * 0.75 });
       box.castShadow = true;
       box.receiveShadow = true;
       this.group.add(box);
@@ -263,6 +272,7 @@ export class City {
       poster.rotation.y = rotY;
       poster.receiveShadow = true;
       this.group.add(poster);
+      this.posters.push({ x, z, nx: Math.round(Math.sin(rotY)), nz: Math.round(Math.cos(rotY)) }); // plane faces +Z, rotated
     };
 
     if (Math.abs(cx) - w / 2 <= BUILD_EDGE + 1 && d > POSTER_WIDTH + 2 && r.chance(0.7)) {
@@ -320,6 +330,7 @@ export class City {
       bulb.position.set(0, 6.2, 1.6);
       lamp.add(pole, arm, bulb);
       this.group.add(lamp);
+      this.lampPosts.push({ group: lamp, x, z, rotY: lamp.rotation.y });
 
       const light = new THREE.PointLight(LAMP_COLOR, 70, 26, 1.6);
       light.position.set(x + toRoad.x * 1.6, SIDEWALK_Y + 5.8, z + toRoad.z * 1.6);
@@ -333,6 +344,14 @@ export class City {
 
   // ---------------------------------------------------------------------------------------------
   // Runtime effects
+
+  /** Hook extra emissive materials into the night / grid-pulse lighting: neon brightens after dark,
+   *  lamp glows switch on with the street lamps. */
+  registerGlow(mat: THREE.MeshBasicMaterial, base: THREE.Color, kind: 'neon' | 'lamp'): void {
+    if (kind === 'neon') this.neonMats.push({ mat, base });
+    else this.lampGlows.push({ mat, base });
+    this.applyLights();
+  }
 
   /** Night level 0..1: windows light up, neon brightens and street lamps switch on as it grows. */
   setNight(k: number): void {
@@ -372,6 +391,7 @@ export class City {
       l.light.color.copy(LAMP_COLOR).lerp(this.pulseColor, k * 0.6);
     }
     this.bulbMat?.color.copy(LAMP_COLOR).multiplyScalar(0.4 + 3.6 * lamps);
+    for (const g of this.lampGlows) g.mat.color.copy(g.base).multiplyScalar(0.1 + 0.9 * lamps).lerp(this.pulseColor, k * 0.5);
   }
 }
 

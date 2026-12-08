@@ -120,6 +120,7 @@ live connection needed.
 npm run assets            # rebuild every asset → public/models/<name>.glb (+ preview PNG)
 npm run assets:preview    # same, low-sample half-size renders (fast)
 npm run assets:peds       # modular pedestrian parts → public/models/pedestrian_parts.glb (+ lineup render)
+npm run assets:street     # street kit → public/models/street_kit.glb (+ street_kit.png preview)
 npm run blender:mcp        # open Blender with the live MCP bridge on localhost:9876 (optional)
 ```
 
@@ -129,8 +130,27 @@ npm run blender:mcp        # open Blender with the live MCP bridge on localhost:
 - Output conventions: meters, +Y up, vehicle length along +Z (matches `vehicles/Car.ts`).
 - Preview renders go to `tools/blender/renders/` (gitignored). **Look at the PNG after every change.**
 - Blender 5.x: don't set `material.use_nodes`; Cycles runs on the Apple GPU via Metal.
-- Blender/Unity MCP live connections are optional extras; the headless commands above are the
-  supported path. Unity isn't part of this web game's pipeline.
+- Blender/Unity MCP live connections are optional extras (`npm run blender:mcp`); the headless commands above
+  are the supported path. Unity isn't part of this web game's pipeline.
+
+### Street kit (Blender → instanced)
+
+`tools/blender/build_street.py` builds the modular street kit: modern street lamp, bollard, planted low-poly
+tree, bench, projecting neon blade sign, rooftop AC unit / vent / water tank / antenna, and a one-floor fire
+escape module. Each piece is exported as one object **per material** named `<piece>__<material>`, origin at
+its base (or wall mount), local +Z = toward the street.
+
+- `world/StreetKit.ts` loads it and builds **one InstancedMesh per (piece, material)**: the whole kit is ~30
+  draw calls, casts real shadows, and cost ~5% of GPU frame time when measured. `kit_glow_lamp` / `kit_neon` /
+  `kit_band` / `kit_beacon` become bloom-friendly basic materials registered with `City.registerGlow`, so they
+  follow the day/night cycle and the gridlock pulse; `kit_neon` is tinted per instance.
+- `world/StreetDressing.ts` places it (seeded): the Blender lamp replaces the 8 hero lamp posts (which keep
+  their real lights) plus extra lamps with fake additive light pools, corner bollards, trees, benches, blade
+  signs near facade ends, fire escapes on camera-facing (+Z) walls, rooftop clutter. It avoids props, posters
+  (`City.posters`), bus stops, signals and existing roof boxes (`City.roofClutter`). Ground pieces add colliders
+  to `city.colliders` and `city.poles`; pedestrians look 3 m ahead and sidestep them (`Pedestrians.sidestep`).
+- Key-light shadows: 3072 px map over 80 m with a light PCF blur (`Lighting.ts`), crisper than before at the
+  same measured cost.
 
 ### Pedestrians
 

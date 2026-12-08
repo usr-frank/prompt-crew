@@ -17,6 +17,7 @@ import { Lighting } from '../world/Lighting';
 import { TimeOfDay } from '../world/TimeOfDay';
 import { PropSystem } from '../world/Props';
 import { Signals } from '../world/Signals';
+import { dressStreets } from '../world/StreetDressing';
 import type { GameContext } from './context';
 import { Heat } from './Heat';
 
@@ -41,6 +42,7 @@ export class Game {
     this.tags = [createCrewTag(scene), createRivalTag(scene)];
     const signals = new Signals(scene);
     const props = new PropSystem(scene, [...city.colliders, ...signals.colliders]);
+    dressStreets(scene, city, signals, props);
     const traffic = new Traffic(scene);
     const peds = new Pedestrians(scene);
     const police = new Police(scene);
