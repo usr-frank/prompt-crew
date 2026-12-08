@@ -428,7 +428,7 @@ export class Pedestrians {
     // Moving cars knock people down.
     if (p.state !== 'stun') {
       for (const car of ctx.traffic.cars) {
-        if (car.wrecked || car.speed < 1.5) continue;
+        if (car.wrecked || car.driven || car.speed < 1.5) continue; // the driving controller handles our own ride
         if (Math.abs(car.pos.x - p.pos.x) > 4 || Math.abs(car.pos.z - p.pos.z) > 4) continue;
         if (circleIntersectsAABB(p.pos.x, p.pos.z, 0.35, car.aabb)) {
           _v.copy(car.forward);

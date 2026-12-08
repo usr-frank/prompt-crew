@@ -49,7 +49,8 @@ export function radialDamage(
     const half = car.arch.halfLen;
     if (d > radius + half * 0.6) continue;
     const k = 1 - Math.min(1, d / (radius + half));
-    ctx.traffic.damage(car, damage * Math.max(0.25, k), ctx);
+    // The crew's own ride shrugs off most of the splash.
+    ctx.traffic.damage(car, damage * Math.max(0.25, k) * (car.driven ? 0.35 : 1), ctx, !car.driven);
   }
 
   if (!sparePolice) ctx.police.radialHit(center, radius, damage, ignore, ctx);

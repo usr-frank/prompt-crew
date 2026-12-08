@@ -60,6 +60,16 @@ export class Car {
   free = false;
   /** Off the road (quiet hours): out of the lane lists and hidden. */
   dormant = false;
+  /** Hijacked: the crew is at the wheel. */
+  driven = false;
+  /** Abandoned after a hijack: coasts to a stop and sits as an obstacle for a while. */
+  parked = false;
+  parkTimer = 0;
+  /** True while owned by the hijack system (driven or parked), as opposed to the emergency fleet. */
+  loose = false;
+  /** Velocity for free-driven vehicles (m/s). */
+  readonly vel = new THREE.Vector3();
+  bumpCd = 0;
   /** Night level 0..1: headlight pools fade in as it gets dark. */
   private night = 0.8;
   heading = 0;
@@ -206,6 +216,10 @@ export class Car {
   restore(s: number): void {
     this.wrecked = false;
     this.fallen = false;
+    this.driven = false;
+    this.parked = false;
+    this.loose = false;
+    this.vel.set(0, 0, 0);
     this.hp = this.arch.hp;
     this.s = s;
     this.speed = Math.min(8, this.arch.cruise * 0.6);

@@ -130,9 +130,15 @@ export class Player {
     this.vel.add(impulse);
   }
 
-  /** Take damage. Dashing is an i-frame dodge. Reaching 0 HP means getting busted. */
+  /** Show or hide the crew (hidden while driving a vehicle). */
+  setVisible(v: boolean): void {
+    this.group.visible = v;
+    this.laser.visible = v;
+  }
+
+  /** Take damage. Dashing is an i-frame dodge; the vehicle absorbs hits while driving. Reaching 0 HP means getting busted. */
   hurt(amount: number, ctx: GameContext): void {
-    if (this.isDashing || this.invuln > 0 || this.hp <= 0) return;
+    if (ctx.driving.active || this.isDashing || this.invuln > 0 || this.hp <= 0) return;
     this.hp -= amount;
     this.hurtFlash = 0.4;
     this.regenWait = REGEN_DELAY;
@@ -168,6 +174,20 @@ export class Player {
         if (len > 0.3) this.aimDir.set(dx / len, 0, dz / len);
       }
     }
+
+    if (!ctx.driving.active) this.onFoot(dt, ctx);
+
+    // --- Firing --------------------------------------------------------------------------------
+    this.fireCooldown -= dt;
+    if (input.firing && this.fireCooldown <= 0) {
+      this.fireCooldown = this.overcharged ? OVERCHARGE_INTERVAL : FIRE_INTERVAL;
+      this.shoot(ctx);
+    }
+  }
+
+  /** On-foot movement: WASD run, dash with charges, collisions and the sidewalk step-up. */
+  private onFoot(dt: number, ctx: GameContext): void {
+    const input = ctx.input;
 
     // --- Movement ------------------------------------------------------------------------------
     wish.set(
@@ -220,13 +240,6 @@ export class Player {
     // Sidewalk step-up.
     const floor = isOnSidewalk(this.pos.x, this.pos.z) ? SIDEWALK_Y : 0;
     this.pos.y += (floor - this.pos.y) * damp(30, dt);
-
-    // --- Firing --------------------------------------------------------------------------------
-    this.fireCooldown -= dt;
-    if (input.firing && this.fireCooldown <= 0) {
-      this.fireCooldown = this.overcharged ? OVERCHARGE_INTERVAL : FIRE_INTERVAL;
-      this.shoot(ctx);
-    }
   }
 
   private shoot(ctx: GameContext): void {

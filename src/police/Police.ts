@@ -336,6 +336,18 @@ export class Police {
         b.mesh.visible = false;
         continue;
       }
+      const ride = ctx.driving.car;
+      if (ride) {
+        // While driving, the vehicle takes the hits.
+        const a = ride.aabb;
+        if (pos.x > a.minX && pos.x < a.maxX && pos.z > a.minZ && pos.z < a.maxZ) {
+          ctx.traffic.damage(ride, BOLT_DAMAGE * 1.6, ctx, false);
+          ctx.fx.sparks(pos, null, SPARK, 8, 7);
+          b.alive = false;
+          b.mesh.visible = false;
+        }
+        continue;
+      }
       const dx = p.x - pos.x;
       const dz = p.z - pos.z;
       if (dx * dx + dz * dz < BOLT_RADIUS * BOLT_RADIUS && !ctx.player.isDashing) {

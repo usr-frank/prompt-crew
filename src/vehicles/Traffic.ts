@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { circleIntersectsAABB, clamp, type AABB } from '../engine/collision';
+import { circleIntersectsAABB, clamp, resolveCircleAABB, type AABB } from '../engine/collision';
 import { Rng } from '../engine/random';
 import { radialDamage } from '../combat/damage';
 import type { GameContext } from '../game/context';
 import {
-  ARCHETYPES, PERSONALITIES, TRAFFIC,
+  ARCHETYPES, DRIVING, PERSONALITIES, TRAFFIC,
   type Archetype, type ArchetypeId, type LaneKind, type PersonalityId,
 } from '../sim/trafficConfig';
 import { LANE_OFFSETS, LANE_WIDTH, ROAD_HALF, SIDEWALK_Y, STOP_LINE } from '../world/layout';
@@ -17,6 +17,7 @@ const SIREN_REFRESH = 0.1;
 const MAX_SIRENS = 16;
 const HONK_COLOR = new THREE.Color('#ffb02e').multiplyScalar(2.5);
 const WRECK_DEBRIS = new THREE.Color('#2a2c31');
+const DRIVER_COLORS = [new THREE.Color('#ffb02e'), new THREE.Color('#38f2ff'), new THREE.Color('#ff3dbb'), new THREE.Color('#2dff9a'), new THREE.Color('#f2f4ff')];
 
 const tmp = new THREE.Vector3();
 const push = new THREE.Vector3();
@@ -59,6 +60,8 @@ export class Traffic {
   /** Every pooled lane vehicle (including those sent home for the night). */
   private readonly ambient: Car[] = [];
   private readonly dormant: Car[] = [];
+  /** Vehicles owned by the hijack system: being driven by the crew, or abandoned and coasting. */
+  private readonly loose: Car[] = [];
   private density = 1;
   private densityClock = 0;
 
@@ -125,6 +128,95 @@ export class Traffic {
 
   setHazards(on: boolean): void {
     this.hazards = on;
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Hijacking
+
+  /**
+   * Take a vehicle for the crew: it leaves the lane graph (or the emergency fleet) and is driven
+   * freely. `ejectDriver` throws the driver out (skipped when re-entering your own abandoned ride).
+   */
+  hijack(car: Car, ejectDriver: boolean): void {
+    const list = this.byLane.get(car.lane);
+    const i = list ? list.indexOf(car) : -1;
+    if (list && i >= 0) list.splice(i, 1);
+    this.fleet.release(car);
+    if (ejectDriver) {
+      // The driver bails out on the curb side and runs.
+      const side = car.lane.cross >= 0 ? 1 : -1;
+      awayDir.set(car.lane.axis === 'z' ? side : 0, 0, car.lane.axis === 'x' ? side : 0);
+      if (car.free || car.parked) awayDir.set(Math.cos(car.heading), 0, -Math.sin(car.heading));
+      this.riders.spawn(car.pos, car.arch.twoWheel ? car.visual.riderColor : DRIVER_COLORS[Math.floor(Math.random() * DRIVER_COLORS.length)]!, awayDir.normalize());
+    }
+    car.free = true;
+    car.driven = true;
+    car.parked = false;
+    car.loose = true;
+    car.stopT = 0;
+    car.hazard = false;
+    car.setStopArm(false);
+    car.filtering = false;
+    car.panic = 0;
+    car.scareBrake = 0;
+    car.yieldT = 0;
+    car.latVel = 0;
+    car.siren = false;
+    car.heading = Math.atan2(car.forward.x, car.forward.z);
+    if (!car.parked) car.vel.copy(car.forward).multiplyScalar(car.speed);
+    if (!this.loose.includes(car)) this.loose.push(car);
+  }
+
+  /** The crew left the vehicle: it coasts to a stop and sits there as an obstacle for a while. */
+  abandon(car: Car): void {
+    car.driven = false;
+    car.parked = true;
+    car.parkTimer = DRIVING.parkedTime;
+    car.siren = false;
+    if (car.visual.rider) car.visual.rider.visible = false;
+    if (!this.loose.includes(car)) this.loose.push(car);
+  }
+
+  /** An abandoned vehicle goes back to the pool (or the fleet) once nobody is looking. */
+  private reclaim(car: Car): void {
+    const i = this.loose.indexOf(car);
+    if (i >= 0) this.loose.splice(i, 1);
+    const j = this.cars.indexOf(car);
+    if (j >= 0) this.cars.splice(j, 1);
+    car.group.visible = false;
+    car.driven = false;
+    car.parked = false;
+    car.loose = false;
+    car.siren = false;
+    car.vel.set(0, 0, 0);
+    if (this.fleet.owns(car)) return; // the fleet restores it on its next dispatch
+    car.free = false;
+    car.dormant = true;
+    this.dormant.push(car);
+  }
+
+  private updateLoose(dt: number, ctx: GameContext): void {
+    for (let n = this.loose.length - 1; n >= 0; n--) {
+      const car = this.loose[n]!;
+      if (car.driven) continue; // the driving controller moves it
+      if (car.bumpCd > 0) car.bumpCd -= dt;
+      // Coast to a stop and stay out of the buildings.
+      car.vel.multiplyScalar(Math.max(0, 1 - 4 * dt));
+      car.speed = car.vel.length();
+      if (car.speed > 0.05) {
+        car.pos.addScaledVector(car.vel, dt);
+        for (const b of ctx.city.colliders) resolveCircleAABB(car.pos, car.arch.halfWid, b);
+        car.syncTransform();
+      }
+      if (car.wrecked) {
+        car.wreckTimer -= dt;
+        if (car.wreckTimer <= 0) this.reclaim(car);
+        continue;
+      }
+      car.parkTimer -= dt;
+      const p = ctx.player.pos;
+      if (car.parkTimer <= 0 && Math.hypot(car.pos.x - p.x, car.pos.z - p.z) > DRIVING.reclaimDist) this.reclaim(car);
+    }
   }
 
   /** Time of day: headlight pools brighten as it gets dark. */
@@ -241,7 +333,7 @@ export class Traffic {
     const base = TRAFFIC.alertRadius[kind];
     for (const car of this.cars) {
       const a = car.arch;
-      if (car.wrecked || a.emergency) continue;
+      if (car.wrecked || a.emergency || car.driven) continue;
       const r = base * a.panicSensitivity;
       const dx = car.pos.x - pos.x;
       const dz = car.pos.z - pos.z;
@@ -266,7 +358,7 @@ export class Traffic {
     }
   }
 
-  private honk(car: Car, ctx: GameContext): void {
+  honk(car: Car, ctx: GameContext): void {
     if (car.honkCd > 0) return;
     car.honkCd = 1.8 + Math.random() * 1.4;
     // No audio yet: a quick amber ping ring in front of the bumper.
@@ -305,10 +397,11 @@ export class Traffic {
     }
     for (const m of this.pendingMoves) this.moveToLane(m.car, m.to);
 
+    this.updateLoose(dt, ctx);
     this.fleet.update(dt, ctx);
     this.riders.update(dt);
     for (const car of this.cars) {
-      if (!car.free) car.updateLights(dt, ctx.time, (this.hazards || gridlock) && !car.wrecked);
+      if (!car.free || car.loose) car.updateLights(dt, ctx.time, (this.hazards || gridlock) && !car.wrecked);
       if (!car.wrecked && car.hp < car.arch.hp * 0.4 && !car.arch.twoWheel && Math.random() < dt * 10) {
         ctx.fx.smokePuff(tmp.copy(car.pos).setY(1.2), 0.5);
       }
@@ -497,7 +590,7 @@ export class Traffic {
       if (!other.free && other.lane === car.lane) continue;
       // Yield to wrecks and to moving cross traffic / emergency units; same-direction traffic is
       // handled by car following, and two stopped cars never block each other.
-      const moving = other.free ? other.speed > 0.5 : other.lane.axis !== car.lane.axis && other.speed >= 0.5;
+      const moving = other.free ? true : other.lane.axis !== car.lane.axis && other.speed >= 0.5; // free = driven, abandoned or dispatched
       if (!other.wrecked && !moving) continue;
       if (other.fallen && other.arch.twoWheel) continue;
       const o = other.aabb;

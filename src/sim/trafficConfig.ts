@@ -199,3 +199,54 @@ export const EMERGENCY = {
   holdDist: { ambulance: 6, firetruck: 9 },
   dwell: { ambulance: 6, firetruck: 8 },
 } as const;
+
+/** Handling when the crew drives a vehicle (arcade model: speed, steering and grip per class). */
+export interface DriveSpec {
+  /** Top forward speed. */
+  top: number;
+  accel: number;
+  brake: number;
+  /** Top reverse speed. */
+  reverse: number;
+  /** Max yaw rate (rad/s) at crawling-to-moderate speed; it tightens up at speed. */
+  steerRate: number;
+  /** How hard sideways slip is killed: low = drifty, high = on rails. */
+  grip: number;
+}
+
+export const DRIVE: Record<ArchetypeId, DriveSpec> = {
+  sedan: { top: 22, accel: 11, brake: 28, reverse: 7, steerRate: 2.1, grip: 7 },
+  coupe: { top: 28, accel: 15, brake: 32, reverse: 8, steerRate: 2.4, grip: 4.5 },
+  police: { top: 25, accel: 13, brake: 30, reverse: 7, steerRate: 2.2, grip: 6.5 },
+  ambulance: { top: 22, accel: 8, brake: 24, reverse: 6, steerRate: 1.8, grip: 6 },
+  firetruck: { top: 18, accel: 5.5, brake: 20, reverse: 5, steerRate: 1.25, grip: 7 },
+  bus: { top: 15, accel: 3.8, brake: 16, reverse: 4, steerRate: 0.95, grip: 8 },
+  schoolbus: { top: 14, accel: 3.5, brake: 15, reverse: 4, steerRate: 0.95, grip: 8 },
+  motorbike: { top: 30, accel: 18, brake: 30, reverse: 6, steerRate: 3, grip: 9 },
+  bicycle: { top: 8, accel: 4, brake: 10, reverse: 3, steerRate: 2.6, grip: 10 },
+  scooter: { top: 12, accel: 7, brake: 14, reverse: 4, steerRate: 2.8, grip: 9 },
+};
+
+export const DRIVING = {
+  /** Max distance from the crew to the vehicle's hull to hijack it. */
+  hijackRange: 3.4,
+  /** Heat added by a carjacking (more for emergency vehicles). */
+  hijackHeat: 6,
+  hijackHeatEmergency: 12,
+  hijackScore: 120,
+  /** Handbrake grip while drifting. */
+  handbrakeGrip: 1.1,
+  rollingDrag: 3,
+  /** Wall hits below this closing speed (m/s) do no damage. */
+  crashSpeed: 5,
+  /** Vehicle HP lost per m/s over `crashSpeed` (scaled down by mass). */
+  crashDamage: 3.4,
+  /** Two-wheelers throw their rider above this wall-impact speed. */
+  throwSpeed: 11,
+  /** Damage to the crew when thrown out or the vehicle blows up. */
+  ejectDamage: 25,
+  /** An abandoned vehicle lingers this long, then drives off the map's memory (returns to the pool). */
+  parkedTime: 25,
+  reclaimDist: 50,
+  bumpCooldown: 0.4,
+} as const;

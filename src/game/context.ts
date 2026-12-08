@@ -11,6 +11,7 @@ import type { Police } from '../police/Police';
 import type { Projectiles } from '../combat/Projectiles';
 import type { Effects } from '../fx/Effects';
 import type { TimeOfDay } from '../world/TimeOfDay';
+import type { Driving } from '../vehicles/Driving';
 import type { Heat } from './Heat';
 
 export interface ChaosStats {
@@ -41,6 +42,7 @@ export interface GameContext {
   fx: Effects;
   heat: Heat;
   clock: TimeOfDay;
+  driving: Driving;
   stats: ChaosStats;
   /** Seconds since the session started (simulation time). */
   time: number;

@@ -32,6 +32,9 @@ export class HUD {
   private readonly dashPips: HTMLElement[] = [];
   private readonly overTag: HTMLElement;
   private readonly hpFill: HTMLElement;
+  private readonly hpTitle: HTMLElement;
+  private readonly prompt: HTMLElement;
+  private promptShown = '';
   private readonly hpPanel: HTMLElement;
   private readonly hurt: HTMLElement;
   private readonly busted: HTMLElement;
@@ -84,8 +87,11 @@ export class HUD {
     for (let i = 0; i < 2; i++) this.dashPips.push(el('div', 'dash-pip', dp));
     this.overTag = el('div', 'over-tag', status, 'OVERCHARGED');
     this.hpPanel = status;
-    el('div', 'status-title hp-title', status, 'HEALTH');
+    this.hpTitle = el('div', 'status-title hp-title', status, 'HEALTH');
     this.hpFill = el('div', 'hp-fill', el('div', 'hp-track', status));
+
+    // Context prompt: hijack target / driving controls.
+    this.prompt = el('div', 'context-prompt', root);
 
     // Damage vignette and the busted banner.
     this.hurt = el('div', 'hurt-vignette', root);
@@ -120,7 +126,7 @@ export class HUD {
 
     this.hint = el('div', 'hint', root);
     this.hint.innerHTML =
-      '<b>WASD</b> move · <b>Shift</b>/<b>Space</b> dash · <b>Mouse</b> aim · <b>Hold click</b> fire · <b>1–3</b> prompt exploits · <b>T</b> skip time';
+      '<b>WASD</b> move · <b>Shift</b>/<b>Space</b> dash · <b>Mouse</b> aim · <b>Hold click</b> fire · <b>1–3</b> prompt exploits · <b>E</b> hijack · <b>T</b> skip time';
 
     exploits.onActivate = (slot) => this.showPrompt(slot);
     exploits.onDenied = (slot) => this.deny(slot);
@@ -201,8 +207,27 @@ export class HUD {
     const { player } = ctx;
     this.dashPips.forEach((p, i) => p.classList.toggle('full', i < player.dashCharges));
     this.overTag.classList.toggle('visible', player.overcharged);
-    this.hpFill.style.transform = `scaleX(${Math.max(0, player.hp) / 100})`;
-    this.hpPanel.classList.toggle('hp-low', player.hp < 35);
+    // Health: the crew's, or the vehicle's while driving.
+    const ride = ctx.driving.car;
+    const frac = ride ? Math.max(0, ride.hp) / ride.arch.hp : Math.max(0, player.hp) / 100;
+    const title = ride ? `${ride.arch.label.toUpperCase()} · ${Math.round(Math.abs(ride.speed) * 3.6)} KM/H` : 'HEALTH';
+    if (title !== this.hpTitle.textContent) this.hpTitle.textContent = title;
+    this.hpFill.style.transform = `scaleX(${frac})`;
+    this.hpPanel.classList.toggle('hp-low', frac < 0.35);
+
+    // Prompt.
+    let promptHtml = '';
+    if (ride) {
+      const toggle = ride.visual.bars ? 'siren' : 'horn';
+      promptHtml = `<b>E</b> exit · <b>Q</b> ${toggle} · <b>Space</b> handbrake`;
+    } else if (ctx.driving.target) {
+      promptHtml = `<b>E</b> hijack ${ctx.driving.target.arch.label.toLowerCase()}`;
+    }
+    if (promptHtml !== this.promptShown) {
+      this.promptShown = promptHtml;
+      this.prompt.innerHTML = promptHtml;
+      this.prompt.classList.toggle('visible', promptHtml !== '');
+    }
     this.hurt.style.opacity = String(Math.min(1, Math.max(0, player.hurtFlash) * 2.2 + (player.hp < 35 ? 0.35 : 0)));
     this.busted.classList.toggle('visible', ctx.police.bustedTimer > 0);
 

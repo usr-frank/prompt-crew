@@ -8,6 +8,7 @@ import { Player } from '../player/Player';
 import { Pedestrians } from '../peds/Pedestrians';
 import { Police } from '../police/Police';
 import { HUD } from '../ui/HUD';
+import { Driving } from '../vehicles/Driving';
 import { Traffic } from '../vehicles/Traffic';
 import { City } from '../world/City';
 import { createCrewTag, createRivalTag, type Tag } from '../world/Decals';
@@ -61,6 +62,7 @@ export class Game {
       fx,
       heat: new Heat(),
       clock: new TimeOfDay(scene, this.engine, this.lighting, city),
+      driving: new Driving(),
       stats: { propsWrecked: 0, carsWrecked: 0, exploitsFired: 0, pedsStunned: 0, cruisersWrecked: 0, score: 0 },
       time: 0,
     };
@@ -98,6 +100,7 @@ export class Game {
   private step(dt: number): void {
     const ctx = this.ctx;
     ctx.time += dt;
+    ctx.driving.update(dt, ctx);
     ctx.player.step(dt, ctx, this.engine.camera);
     this.exploits.step(dt, ctx);
     ctx.signals.update(dt);
@@ -117,7 +120,13 @@ export class Game {
     ctx.peds.render(ctx.time);
     ctx.fx.update(dt);
     for (const tag of this.tags) tag.update(ctx.time);
-    ctx.cameraRig.update(dt, ctx.player.pos, ctx.player.aimDir);
+    const car = ctx.driving.car;
+    if (car) {
+      // Look where the vehicle is heading, further ahead the faster it goes.
+      ctx.cameraRig.update(dt, ctx.player.pos, car.forward, 4 + Math.min(10, Math.abs(car.speed) * 0.4));
+    } else {
+      ctx.cameraRig.update(dt, ctx.player.pos, ctx.player.aimDir);
+    }
     this.lighting.follow(ctx.player.pos);
     this.hud.update(dt);
   }

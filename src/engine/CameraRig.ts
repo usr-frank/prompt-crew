@@ -28,8 +28,8 @@ export class CameraRig {
     this.trauma = Math.min(1, this.trauma + amount);
   }
 
-  update(dt: number, target: THREE.Vector3, aimDir: THREE.Vector3): void {
-    this.desired.copy(target).addScaledVector(aimDir, LOOK_AHEAD);
+  update(dt: number, target: THREE.Vector3, aimDir: THREE.Vector3, lookAhead = LOOK_AHEAD): void {
+    this.desired.copy(target).addScaledVector(aimDir, lookAhead);
     this.desired.y = 0;
     this.focus.lerp(this.desired, damp(FOLLOW_SHARPNESS, dt));
     this.trauma = Math.max(0, this.trauma - dt * 1.6);

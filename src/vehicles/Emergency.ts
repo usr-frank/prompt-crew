@@ -73,10 +73,24 @@ export class EmergencyFleet {
     }
   }
 
+  /** True if `car` is one of the dispatch units. */
+  owns(car: Car): boolean {
+    return this.units.some((u) => u.car === car);
+  }
+
+  /** The crew took a unit's vehicle: stand the unit down (it stays on the street as a normal vehicle). */
+  release(car: Car): void {
+    const u = this.units.find((x) => x.car === car);
+    if (!u) return;
+    u.state = 'idle';
+    u.pending = false;
+    u.cooldown = EMERGENCY.cooldown * 2;
+  }
+
   /** Dispatch hook: queue a response if the right unit is free and off cooldown. */
   report(kind: IncidentKind, pos: THREE.Vector3): void {
     const u = this.units.find((x) => x.kind === kind)!;
-    if (u.state !== 'idle' || u.pending || u.cooldown > 0) return;
+    if (u.state !== 'idle' || u.pending || u.cooldown > 0 || u.car.loose || u.car.group.visible) return;
     u.pending = true;
     u.dispatchIn = EMERGENCY.dispatchDelay;
     u.incident.copy(pos);

@@ -16,6 +16,8 @@ number-key Prompt Exploit hotkeys).**
   widen the vertical FOV to keep the 16:9 horizontal playfield; ultrawide reveals more street.
 - Controls: `WASD`/arrows move · `Shift`/`Space` dash · mouse cursor aims · hold left click fires ·
   `1`–`3` (number row or numpad) fire Prompt Exploits. Exploit cards are also clickable.
+  `E`/`F` hijack the nearest vehicle (and exit) · while driving `W`/`S` throttle/brake, `A`/`D` steer, `Space`
+  handbrake, `Q` siren/horn · `T` skips 3 hours of the day.
 - Touch-only devices and windows under 960 px wide get a dismissible "desktop-first" notice
   (`ui/DesktopNotice.ts`). Don't add touch/gamepad-only mechanics without a desktop equivalent.
 
@@ -68,7 +70,8 @@ src/
   engine/              renderer, post-processing, game loop, input, camera rig, collision math
   world/               city layout constants, city block builder, procedural textures,
                        destructible props, traffic signals
-  vehicles/            vehicle classes (GLB cars + procedural trucks/buses/bikes), traffic AI, emergency dispatch
+  vehicles/            vehicle classes (GLB cars + procedural trucks/buses/bikes), traffic AI, emergency dispatch,
+                       hijack + driving (Driving.ts)
   sim/                 trafficConfig.ts (archetypes, personalities, AI timing), timeOfDayConfig.ts (clock keyframes, density)
   peds/                pedestrians: sidewalk network, crossings, reactions, instanced rendering
   police/              Heat-driven police cruisers (dispatch, pursuit, gunfire, busted)
@@ -140,6 +143,24 @@ path. States: `walk · wait · flee · film · cower · stun` (stun = knocked do
   patterns in `public/textures/ped_pattern_*.jpg`, composed into an atlas at load) + per-part tint.
 - Animation is procedural (walk/run cycle, phone pose, cower, fall); the Blender parts have their
   origin at each pivot, so keep that convention in `tools/blender/build_peds.py`.
+
+### Hijacking and driving
+
+`vehicles/Driving.ts` (owned by `ctx.driving`). `E`/`F` next to any vehicle (3.4 m to its hull; the HUD shows
+"E hijack <class>") throws the driver out, adds Heat (+6, +12 for emergency vehicles) and puts the crew at the
+wheel; it works on every class including emergency vehicles, buses and two-wheelers.
+
+- **Handling** is an arcade model per class (`DRIVE` in `sim/trafficConfig.ts`: top speed, accel, brake,
+  steering, grip). Coupes drift, buses and fire trucks turn wide, bikes are quick. `Space` is a handbrake slide.
+- **The vehicle is a free (off-lane) member of `traffic.cars`**, so traffic brakes for it, shots/blasts/rams hit
+  it, and the police shoot at it instead of the crew (`Police.updateBolts`). The crew is hidden and shares its position.
+- **Collisions:** several hull circles slide along buildings and poles; hard hits cost vehicle HP (softened by
+  mass); cars trade damage by closing speed and mass; pedestrians are knocked down (never killed) for +3 Heat;
+  props are shoved. The map edge is a wall.
+- **Losing the ride:** a wreck, or a two-wheeler hitting something hard, throws the crew out (`ejectDamage`).
+  Leaving on purpose (`E`) abandons it: it coasts to a stop as an obstacle for 25 s (you can climb back in),
+  then returns to the ambient pool once nobody is looking (`Traffic.reclaim`).
+- `Q` toggles the siren on vehicles with light bars (cars yield to it like any siren), otherwise it's a horn.
 
 ### Time of day
 

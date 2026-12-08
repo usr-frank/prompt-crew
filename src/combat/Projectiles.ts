@@ -142,7 +142,7 @@ export class Projectiles {
       }
 
       for (const car of ctx.traffic.cars) {
-        if (b.hit.has(car)) continue;
+        if (b.hit.has(car) || car.driven) continue; // never shoot our own ride
         if (circleIntersectsAABB(b.pos.x, b.pos.z, RADIUS, car.aabb)) {
           b.hit.add(car);
           ctx.traffic.damage(car, b.damage, ctx);
