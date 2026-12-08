@@ -4,7 +4,8 @@ import { aabbFromCenter } from '../engine/collision';
 import { Rng } from '../engine/random';
 import { BUILD_EDGE, CITY_HALF, LANE_WIDTH, ROAD_HALF, SIDEWALK_Y, STOP_LINE } from './layout';
 import { POSTER_HEIGHT, POSTER_VARIANTS, POSTER_WIDTH, posterMaterial } from './Posters';
-import { FACADE_TILE_M, makeAsphalt, makeFacade, makePavement } from './textures';
+import { FACADE_TILE_M, makeFacade } from './textures';
+import { art } from './ArtAssets';
 
 const NEON = ['#38f2ff', '#ff3dbb', '#7c5cff', '#ffb02e', '#3dffa2'] as const;
 const LAMP_COLOR = new THREE.Color('#ffc98a');
@@ -25,6 +26,8 @@ const LAMP_SPOTS: ReadonlyArray<readonly [number, number, 'x' | 'z']> = [
   [8, -18, 'z'], [-8, 18, 'z'], [8, 42, 'z'], [-8, -42, 'z'],
   [18, 8, 'x'], [-18, -8, 'x'], [42, -8, 'x'], [-42, 8, 'x'],
 ];
+
+const ROOF_TILE_M = 6; // one rooftop texture repeat covers this many meters
 
 const hdr = (hex: string, k: number) => new THREE.Color(hex).multiplyScalar(k);
 
@@ -71,21 +74,25 @@ export class City {
   // Ground, roads, sidewalks
 
   private buildGround(): void {
-    const asphalt = makeAsphalt(3);
+    // Gemini asphalt tile (10 m per repeat), darkened and cooled so the neon still pops.
+    const asphalt = art().asphalt.clone();
+    asphalt.needsUpdate = true;
     asphalt.repeat.set(40, 40);
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(400, 400),
-      new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.92, metalness: 0.05 }),
+      new THREE.MeshStandardMaterial({ map: asphalt, color: '#7d869c', roughness: 0.9, metalness: 0.05 }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.group.add(ground);
 
     // Four raised sidewalk/lot slabs, one per quadrant.
-    const pave = makePavement();
+    // Gemini paving tile: four slabs per repeat (3 m).
+    const pave = art().sidewalk.clone();
+    pave.needsUpdate = true;
     const size = CITY_HALF + 30 - ROAD_HALF;
     pave.repeat.set(size / 3, size / 3);
-    const slabMat = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.85, color: '#c9cedb' });
+    const slabMat = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.85, color: '#aeb6c8' });
     const curbMat = new THREE.MeshStandardMaterial({ color: '#8d93a3', roughness: 0.7 });
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
@@ -163,7 +170,8 @@ export class City {
         }),
       );
     }
-    const roofMat = new THREE.MeshStandardMaterial({ color: '#232733', roughness: 0.95 });
+    // Gemini rooftop tile; UVs are world-scaled per building in remapFacadeUVs.
+    const roofMat = new THREE.MeshStandardMaterial({ map: art().rooftop, color: '#6f7688', roughness: 0.95 });
     const roofDetailMat = new THREE.MeshStandardMaterial({ color: '#4a5060', roughness: 0.6, metalness: 0.4 });
 
     for (const sx of [-1, 1]) {
@@ -292,7 +300,17 @@ export class City {
     const offU = this.rng.int(0, 7) * cell;
     const offV = this.rng.int(0, 7) * cell;
     for (let face = 0; face < 6; face++) {
-      if (face === 2 || face === 3) continue; // roof / floor
+      if (face === 2) {
+        // Roof: one tile per ROOF_TILE_M meters, random offset so neighbours don't match.
+        const ru = this.rng.next();
+        const rv = this.rng.next();
+        for (let k = 0; k < 4; k++) {
+          const i = face * 4 + k;
+          uv.setXY(i, uv.getX(i) * (w / ROOF_TILE_M) + ru, uv.getY(i) * (d / ROOF_TILE_M) + rv);
+        }
+        continue;
+      }
+      if (face === 3) continue; // floor
       const span = face < 2 ? d : w;
       for (let k = 0; k < 4; k++) {
         const i = face * 4 + k;

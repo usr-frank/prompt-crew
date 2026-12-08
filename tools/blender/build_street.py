@@ -159,15 +159,14 @@ def blade_sign():
     for y in (-1.1, 1.1):
         p.box("kit_iron", (0, y, 0.25), (0.08, 0.08, 0.5))
     p.box("kit_panel", (0, 0, 1.05), (0.16, 3.2, 1.1))
-    # Neon outline + three glyph bars on both faces (tinted per instance in the game).
+    # Neon outline on both faces (tinted per instance in the game); the glyph artwork is a Gemini
+    # texture quad the game mounts on each face (world/StreetDressing.ts).
     for side in (-1, 1):
         x = side * 0.1
         p.box("kit_neon", (x, 1.52, 1.05), (0.04, 0.06, 1.0))
         p.box("kit_neon", (x, -1.52, 1.05), (0.04, 0.06, 1.0))
         p.box("kit_neon", (x, 0, 0.55), (0.04, 3.1, 0.06))
         p.box("kit_neon", (x, 0, 1.55), (0.04, 3.1, 0.06))
-        for i, y in enumerate((0.85, 0.0, -0.85)):
-            p.box("kit_neon", (x, y, 1.05 + (0.12 if i == 1 else 0)), (0.04, 0.07, 0.55 if i != 1 else 0.35))
     # Top cap catches the key light and reads from above.
     p.box("kit_iron", (0, 1.64, 1.05), (0.22, 0.06, 1.16))
     return p

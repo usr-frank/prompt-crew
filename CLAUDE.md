@@ -250,6 +250,23 @@ park ~10 m away and shoot (dodgeable red bolts; **dashing is an i-frame**). Rule
 - Heat back under level 1 → cruisers retreat down the road and despawn. `gridlock.pulse` freezes them.
 - Levels 4–5 (drone net, lockdown) and on-foot tactical units are still to come.
 
+### Gemini street art (`world/ArtAssets.ts`)
+
+Generated in Gemini, cropped into `public/textures/` (sources in `assets/gemini/`), preloaded in `main.ts`:
+
+- **Seamless tiles:** `asphalt_tile` (ground, 10 m repeat), `sidewalk_tile` (3 m, four slabs), `rooftop_tile`
+  (6 m, world-scaled roof UVs per building in `City.remapFacadeUVs`).
+- **Street grime** (`grime_0..3`: oil stain, cracks, manhole cover, repaired patch): dark on pure white. At load
+  `ArtAssets.grimeTexture` turns luminance into alpha plus a soft radial mask, so no black/white box shows.
+  `StreetDressing.addGrime` scatters them as 4 instanced Lambert decals on the roads (Lambert, not Standard:
+  measured free vs. ~7% for Standard under ~30 lights).
+- **Neon on black, drawn additively:** `glyph_0..3` (two stacked per blade-sign face), `store_0..3` (shop signs
+  above doors), `tag_0..3` (graffiti on street walls). All register with `City.registerGlow` so they dim by day
+  and brighten at night / on the gridlock pulse. Placement avoids posters, signs and fire escapes (`used`).
+- **Posters:** 7 variants (`poster_0..6`). A sneaker poster in the second sheet was dropped because its shoe
+  carried a lookalike of a real brand's logo (that source sheet is gitignored); check generated art for brand
+  lookalikes before shipping it.
+
 ### Gemini-generated art
 
 Image assets (textures, decals, posters) can be generated in Gemini through the Claude Chrome

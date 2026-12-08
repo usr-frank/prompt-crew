@@ -45,3 +45,6 @@ tools/blender/renders/
 docs/research/
 research/
 __pycache__/
+
+# Source sheet contains a poster with a lookalike of a real brand logo; only the cleared crops are committed.
+assets/gemini/posters2_sheet_source.jpeg

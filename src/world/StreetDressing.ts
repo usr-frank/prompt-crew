@@ -6,6 +6,7 @@ import type { City } from './City';
 import { BUILD_EDGE, ROAD_HALF, SIDEWALK_Y, WORLD_HALF, isOnSidewalk } from './layout';
 import type { PropSystem } from './Props';
 import type { Signals } from './Signals';
+import { art } from './ArtAssets';
 import { KIT_LAMP_COLOR, KitInstancer, lightPoolTexture } from './StreetKit';
 
 // Placement tunables (meters).
@@ -21,6 +22,58 @@ const ESCAPE_CHANCE = 0.55;
 const MIN_ESCAPE_HEIGHT = 12;
 
 const NEON = ['#38f2ff', '#ff3dbb', '#7c5cff', '#ffb02e', '#3dffa2'];
+/** Outline tint of each blade-sign glyph (matches the artwork's dominant color). */
+const GLYPH_TINT = ['#ff3dbb', '#38f2ff', '#ff3dbb', '#ffb02e'];
+
+// Gemini wall art.
+const STORE_CHANCE = 0.8;
+const TAG_CHANCE = 0.5;
+const STORE_W = 2.7;
+const STORE_ASPECT = 1.635; // crop aspect of store_*.jpg
+const TAG_SIZE = 2.9;
+
+// Street grime (alpha decals on the road).
+const GRIME_COUNTS = [12, 10, 7, 8]; // oil stain, cracks, manhole cover, repaired patch (per grime_0..3 order)
+const UNIT_QUAD = new THREE.PlaneGeometry(1, 1);
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Matrix for a unit plane standing on a wall: centre (x, y, z), turned to face `rot`, scaled w x h. */
+function wallMatrix(x: number, y: number, z: number, rot: number, w: number, h: number): THREE.Matrix4 {
+  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, rot), new THREE.Vector3(w, h, 1));
+}
+
+/** Scatter oil stains, cracks, repairs and manhole covers over the roads (instanced, lit, alpha-blended). */
+function addGrime(scene: THREE.Scene, rng: Rng, textures: THREE.Texture[]): void {
+  const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  textures.forEach((map, k) => {
+    // Lambert: still lit by the street lamps, but much cheaper than Standard under ~30 lights.
+    const mat = new THREE.MeshLambertMaterial({
+      map, transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const n = GRIME_COUNTS[k]!;
+    const inst = new THREE.InstancedMesh(flat, mat, n);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    for (let i = 0; i < n; i++) {
+      const axis = rng.chance(0.5) ? 'z' : 'x';
+      let along = rng.range(-62, 62);
+      if (Math.abs(along) < 15) along += Math.sign(along || 1) * 15; // keep the junction itself clean
+      const manhole = k === 2;
+      const lateral = manhole ? rng.pick([-5.25, -1.75, 1.75, 5.25]) : rng.range(-5.6, 5.6);
+      const size = manhole ? 1.9 * rng.range(0.95, 1.1) : rng.range(3.6, 7);
+      q.setFromAxisAngle(UP, manhole ? rng.range(0, Math.PI * 2) : rng.range(0, Math.PI * 2));
+      const [x, z] = axis === 'z' ? [lateral, along] : [along, lateral];
+      m.compose(new THREE.Vector3(x, 0.03 + k * 0.002, z), q, new THREE.Vector3(size * (manhole ? 1.55 : 1), 1, size * (manhole ? 1.55 : 1)));
+      inst.setMatrixAt(i, m);
+    }
+    inst.receiveShadow = true;
+    inst.renderOrder = 1;
+    inst.computeBoundingSphere();
+    scene.add(inst);
+  });
+}
+
 
 interface Spot {
   x: number;
@@ -142,6 +195,12 @@ export function dressStreets(scene: THREE.Scene, city: City, signals: Signals, p
 
   // --- Facades: neon blade signs on street fronts, fire escapes on camera-facing walls -------------
   const used: { x: number; z: number; nx: number; nz: number; half: number }[] = [];
+  const signs: { x: number; y: number; z: number; rot: number; glyph: number }[] = [];
+  const wallArt = { store: [] as THREE.Matrix4[][], tag: [] as THREE.Matrix4[][] };
+  for (let i = 0; i < 4; i++) {
+    wallArt.store.push([]);
+    wallArt.tag.push([]);
+  }
   const posterNear = (x: number, z: number, nx: number, nz: number, half: number): boolean =>
     city.posters.some((p) => p.nx === nx && p.nz === nz && Math.abs((p.x - x) * nz) + Math.abs((p.z - z) * nx) < 1.6 + half &&
       Math.abs((p.x - x) * nx) + Math.abs((p.z - z) * nz) < 0.5) ||
@@ -170,8 +229,35 @@ export function dressStreets(scene: THREE.Scene, city: City, signals: Signals, p
         const sz = nx === 0 ? wz : cz + off;
         if (posterNear(sx, sz, nx, nz, 0.3)) continue;
         const y = SIDEWALK_Y + Math.min(h - 2.2, rng.range(5.6, 8.2));
-        kit.add('sign', sx + nx * 0.02, y, sz + nz * 0.02, Math.atan2(nx, nz), 1, new THREE.Color(rng.pick(NEON)).multiplyScalar(rng.range(1.8, 2.6)));
+        const glyph = rng.int(0, 3);
+        const tint = new THREE.Color(GLYPH_TINT[glyph]!).multiplyScalar(rng.range(1.8, 2.4));
+        kit.add('sign', sx + nx * 0.02, y, sz + nz * 0.02, Math.atan2(nx, nz), 1, tint);
+        signs.push({ x: sx + nx * 0.02, y, z: sz + nz * 0.02, rot: Math.atan2(nx, nz), glyph });
         used.push({ x: sx, z: sz, nx, nz, half: 0.3 });
+      }
+    }
+
+    // Neon shop signs above the doors and graffiti tags on the street-facing walls.
+    for (const [wx, wz, nx, nz, len] of fronts) {
+      const rot = Math.atan2(nx, nz);
+      const along = (o: number): [number, number] => (nx === 0 ? [cx + o, wz] : [wx, cz + o]);
+      if (len > 7 && rng.chance(STORE_CHANCE)) {
+        const o = rng.range(-len * 0.25, len * 0.25);
+        const [x, z] = along(o);
+        if (!posterNear(x, z, nx, nz, 1.45)) {
+          const k = rng.int(0, 3);
+          wallArt.store[k]!.push(wallMatrix(x + nx * 0.08, SIDEWALK_Y + 1.95, z + nz * 0.08, rot, STORE_W, STORE_W / STORE_ASPECT));
+          used.push({ x, z, nx, nz, half: 1.45 });
+        }
+      }
+      if (len > 8 && rng.chance(TAG_CHANCE)) {
+        const o = rng.range(-len * 0.32, len * 0.32);
+        const [x, z] = along(o);
+        if (!posterNear(x, z, nx, nz, 1.5)) {
+          const k = rng.int(0, 3);
+          wallArt.tag[k]!.push(wallMatrix(x + nx * 0.1, SIDEWALK_Y + 2.35, z + nz * 0.1, rot + rng.range(-0.04, 0.04), TAG_SIZE, TAG_SIZE));
+          used.push({ x, z, nx, nz, half: 1.5 });
+        }
       }
     }
 
@@ -210,6 +296,46 @@ export function dressStreets(scene: THREE.Scene, city: City, signals: Signals, p
   }
 
   kit.build();
+
+  // --- Gemini art: neon glyphs on the blade signs, shop signs, graffiti, street grime ---------------
+  const glowMats: THREE.MeshBasicMaterial[] = [];
+  const additive = (map: THREE.Texture): THREE.MeshBasicMaterial => {
+    const m = new THREE.MeshBasicMaterial({
+      map, color: new THREE.Color(1.6, 1.6, 1.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    city.registerGlow(m, new THREE.Color(1.6, 1.6, 1.6), 'neon');
+    glowMats.push(m);
+    return m;
+  };
+  const batch = (map: THREE.Texture, matrices: THREE.Matrix4[]): void => {
+    if (matrices.length === 0) return;
+    const inst = new THREE.InstancedMesh(UNIT_QUAD, additive(map), matrices.length);
+    matrices.forEach((m, i) => inst.setMatrixAt(i, m));
+    inst.renderOrder = 2;
+    inst.computeBoundingSphere();
+    scene.add(inst);
+  };
+  const assets = art();
+
+  // Blade signs: two stacked glyphs on each face.
+  const glyphMatrices: THREE.Matrix4[][] = [[], [], [], []];
+  for (const s of signs) {
+    const base = new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y, s.z), new THREE.Quaternion().setFromAxisAngle(UP, s.rot), new THREE.Vector3(1, 1, 1));
+    for (const face of [-1, 1]) {
+      [[0.82, s.glyph], [-0.82, (s.glyph + 1) % 4]].forEach(([dy, g]) => {
+        const local = new THREE.Matrix4()
+          .makeTranslation(face * 0.105, dy!, 1.05)
+          .multiply(new THREE.Matrix4().makeRotationY(face * Math.PI / 2))
+          .multiply(new THREE.Matrix4().makeScale(1.0, 1.0, 1));
+        glyphMatrices[g!]!.push(base.clone().multiply(local));
+      });
+    }
+  }
+  glyphMatrices.forEach((m, i) => batch(assets.glyph[i]!, m));
+  wallArt.store.forEach((m, i) => batch(assets.store[i]!, m));
+  wallArt.tag.forEach((m, i) => batch(assets.tag[i]!, m));
+
+  addGrime(scene, rng, assets.grime);
 
   // Fake light pools under the extra lamps: additive decals that switch on with the street lamps.
   if (pools.length > 0) {

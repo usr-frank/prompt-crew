@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 
-const POSTER_COUNT = 4;
+const POSTER_COUNT = 7;
 export const POSTER_WIDTH = 3.2;
 export const POSTER_HEIGHT = 4.8; // textures are 2:3 portrait
 
 let materials: THREE.MeshStandardMaterial[] | null = null;
 
 /**
- * Preload the Gemini-generated street posters (public/textures/poster_0..3.jpg, cropped from
- * assets/gemini/posters_sheet_source.jpeg). Must resolve before the City is created.
+ * Preload the Gemini-generated street posters (public/textures/poster_0..6.jpg, cropped from
+ * assets/gemini/posters_sheet_source.jpeg and posters2_sheet_source.jpeg). Must resolve before the City is created.
  */
 export async function loadPosterTextures(): Promise<void> {
   const loader = new THREE.TextureLoader();
