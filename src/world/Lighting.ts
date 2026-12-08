@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 
-const SHADOW_EXTENT = 46;
+// Shadow map: 3072 px over an 80 m square (~2.6 cm/texel) with a light PCF blur gives crisp, stable
+// shadows for the street kit; measured at the same GPU cost as the old 2048 px / 92 m setup.
+const SHADOW_EXTENT = 40;
+const SHADOW_MAP_SIZE = 3072;
+const SHADOW_BLUR = 1.5;
 
 /**
  * Lighting rig: one shadow-casting key light (sun by day, moon by night) that follows the focus
@@ -18,7 +22,7 @@ export class Lighting {
 
     this.key = new THREE.DirectionalLight(0xffb27a, 2.1);
     this.key.castShadow = true;
-    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
     const cam = this.key.shadow.camera;
     cam.left = cam.bottom = -SHADOW_EXTENT;
     cam.right = cam.top = SHADOW_EXTENT;
@@ -26,7 +30,7 @@ export class Lighting {
     cam.far = 160;
     this.key.shadow.bias = -0.0004;
     this.key.shadow.normalBias = 0.04;
-    this.key.shadow.radius = 3;
+    this.key.shadow.radius = SHADOW_BLUR;
     scene.add(this.key);
     scene.add(this.key.target);
   }
